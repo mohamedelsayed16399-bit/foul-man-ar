@@ -78,7 +78,7 @@
     // the tray: a man walking behind a bakery tray. Light punches ring off it and cost him nothing,
     // so the only ways past him are the heavy (it knocks the tray aside for a beat) or getting
     // behind him. Slow on his feet, because a wall that also runs is not a puzzle, it is a wall.
-    tray:   { hp: 64,  dmg: 9,  spd: 42,  spz: 0.30, range: 50, wind: 0.62, act: 0.12, rec: 0.66, h: 136, sc: 200,  kbr: 0.5,  mass: 1.8, shield: true },
+    tray:   { hp: 46,  dmg: 8,  spd: 42,  spz: 0.30, range: 50, wind: 0.62, act: 0.12, rec: 0.66, h: 136, sc: 200,  kbr: 0.5,  mass: 1.8, shield: true },
     boss:   { hp: 300, dmg: 8, spd: 60,  spz: 0.42, range: 60, wind: 0.58, act: 0.14, rec: 0.62, h: 178, sc: 2500, kbr: 0.16, mass: 4.0, boss: true }
     ,
     // the second boss: no slam and no summons. He runs at you. The wall is the punish window:
@@ -393,7 +393,7 @@
 
   function waveDef(n, rng) {
     if (n <= WAVES.length) return WAVES[n - 1].slice();
-    const pool = ['thug', 'thug', 'saes', 'brute', 'thrower', 'dog', 'tray', 'saes'];
+    const pool = ['thug', 'thug', 'saes', 'brute', 'thrower', 'dog', 'saes'];
     const out = [];
     // wave 8 of endless is a boss fight with three men behind him, not a crowd with a boss in it:
     // eight bodies plus a boss is a wall, and the measured run dies there without seeing him
@@ -719,6 +719,11 @@
       const heavy = (opts.hs || 0) >= 0.075;
       if (fromFront && !heavy) {
         e.blockT = 0.18;
+        // pressure counts: three punches on the same tray knock it aside for a beat even without a
+        // heavy. Without this a player with no heavy energy could stand there forever, and a fight
+        // with no way through is not a puzzle, it is a wall.
+        e.guardHits = (e.guardHits || 0) + 1;
+        if (e.guardHits >= 3) { e.guardHits = 0; e.shieldDown = 1.1; }
         this.addText(e.x, feetY(e.z) - e.def.h - 4, 'صاج', '#cfe0ea', 13);
         this.sparks.push({ x: e.x + p.face * 7, y: feetY(e.z) - e.def.h * 0.52, a: (p.face > 0 ? 0.2 : Math.PI - 0.2), life: 0.16, max: 0.16, len: 12, w: 2 });
         Sfx.hit(0.3, 'block');
@@ -727,7 +732,9 @@
         this.shake = Math.max(this.shake, 2);
         return 0;
       }
-      if (fromFront && heavy) e.shieldDown = 0.9;
+      // the heavy knocks it out of his hands for good: one good hit solves him, and the rest of
+      // the fight with him is a normal fight. A tray that comes back every second is a tax, not a puzzle.
+      if (fromFront && heavy) { e.shieldDown = 1.1; e.guardHits = 0; }
     }
     let dmg = baseDmg * p.dmgMul;
     let crit = false;
