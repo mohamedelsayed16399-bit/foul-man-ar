@@ -315,6 +315,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.seed = opts.seed || 20261219;
     this.rng = FM.mulberry32(this.seed);
     this.bot = !!opts.bot;
+    // a bot that reacts on the frame it sees is not a player: its eyes are 250ms behind its hands
+    this.botLag = opts.botLag == null ? 0.25 : opts.botLag;
+    this.botHist = [];
+    this.botSeen = null;
     this.state = 'title';
     this.time = 0;
     this.hitstop = 0;
@@ -378,12 +382,16 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       dead: false, bob: 0, moving: false
     };
   }
+  // the wave ramp lives here and is exported: a check that keeps its own copy of these numbers
+  // goes green on a build nobody ships
+  const WAVE_RAMP = { 4: 1.15, 5: 1.28, 6: 1.40 };
+  FM.WAVE_RAMP = WAVE_RAMP;
+
   function makeEnemy(type, wave, rng) {
     const base = ENEMY[type];
     // gradual ramp for 1-3, a real step up for 4-6: the player learns first, then fights
     // waves 1-3 are untouched on purpose; only 4-6 get steeper
-    const LATE = { 4: 1.12, 5: 1.20, 6: 1.32 };
-    const late = LATE[wave] || (wave > 6 ? LATE[6] : 1);   // the wave-6 boost is a floor, not a spike
+    const late = WAVE_RAMP[wave] || (wave > 6 ? WAVE_RAMP[6] : 1);   // the wave-6 boost is a floor, not a spike
     // endless only: past wave 6 the health ramp was the only thing growing, so a competent player
     // could stand in the street forever - the enemies took longer to kill and never hit harder.
     // waves 1-6 keep deep = 0 and are untouched.
@@ -393,7 +401,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     const d = Object.assign({}, base, {
       dmg: Math.max(1, Math.round(base.dmg * late * deepDmg)),
       spd: base.spd * deepSpd,
-      wind: +(base.wind * (wave >= 4 ? Math.max(0.85, 1 - (wave - 4) * 0.05) : 1)).toFixed(3)
+      wind: +(base.wind * (wave >= 3 ? Math.max(0.82, 1 - (wave - 3) * 0.06) : 1)).toFixed(3)
     });
     const scaleHp = 1 + Math.max(0, wave - 4) * 0.12;
     const fromLeft = rng() < 0.5;
@@ -1264,7 +1272,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.tickBanner(dt);
 
     if (this.script) this.applyScript();       // the scripted channel is read like any other input
-    if (this.bot) this.applyBot(d);
+    if (this.bot) { this.botPerceive(); this.applyBot(d); }
 
     this.updatePlayer(d);
     this.updateEnemies(d);
@@ -1318,40 +1326,56 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   };
 
   /* ---------------- bot (drives the automated balance run) ---------------- */
+  // what the bot is allowed to know: a snapshot of the street, kept 250ms behind.
+  // it still acts on the current frame, so a decision made on stale news lands late.
+  Engine.prototype.botPerceive = function () {
+    const snap = { t: this.time, e: [], pr: [] };
+    for (const e of this.enemies) {
+      snap.e.push({ dead: e.dead, x: e.x, z: e.z, state: e.state, t: e.t,
+        range: e.def.range, wind: (e.atk && e.atk.spec) ? e.atk.spec.wind : 0, isEnemy: true });
+    }
+    for (const pr of this.projectiles) snap.pr.push({ x: pr.x, z: pr.z });
+    this.botHist.push(snap);
+    const cutoff = this.time - this.botLag;
+    while (this.botHist.length && this.botHist[0].t <= cutoff) this.botSeen = this.botHist.shift();
+    if (!this.botSeen) this.botSeen = snap;
+  };
+
   Engine.prototype.applyBot = function (dt) {
     const p = this.player;
     const inp = this.input;
     inp.x = 0; inp.z = 0; inp.punch = false; inp.heavy = false; inp.block = false;
     if (p.dead) return;
+    const seen = this.botSeen || { e: [], pr: [] };
 
-    // 1) nearest live enemy that is actually inside the arena
+    // 1) nearest live enemy that is actually inside the arena, as he saw it
     let tgt = null, bd = 1e9;
-    for (const e of this.enemies) {
+    for (const e of seen.e) {
       if (e.dead) continue;
       if (e.x < ARENA_L - 12 || e.x > ARENA_R + 12) continue;
       const d = Math.abs(e.x - p.x) + Math.abs(e.z - p.z) * 140;
       if (d < bd) { bd = d; tgt = e; }
     }
 
-    // 2) is something about to land?
+    // 2) is something about to land, judged on the delayed picture
     let danger = null;
-    for (const e of this.enemies) {
+    for (const e of seen.e) {
       if (e.dead) continue;
       const dx = Math.abs(e.x - p.x), dz = Math.abs(e.z - p.z);
-      if (dz > 0.22 || dx > e.def.range + 34) continue;
+      if (dz > 0.22 || dx > e.range + 34) continue;
       if (e.state === 'act') { danger = e; break; }
-      if (e.state === 'wind' && e.atk) {
-        const left = e.atk.spec.wind - e.t;
+      if (e.state === 'wind' && e.wind) {
+        const left = e.wind - e.t;
         if (left < 0.26) { danger = e; break; }
       }
     }
     if (!danger) {
-      for (const pr of this.projectiles) {
+      for (const pr of seen.pr) {
         if (Math.abs(pr.x - p.x) < 64 && Math.abs(pr.z - p.z) < 0.2) { danger = pr; break; }
       }
     }
     if (danger && (p.state === 'idle' || p.state === 'walk' || p.state === 'block')) {
-      if (danger.def) p.face = sign(danger.x - p.x) || p.face;
+      if (danger.isEnemy) p.face = sign(danger.x - p.x) || p.face;
       inp.block = true;
       return;
     }
@@ -3489,7 +3513,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r69 · 13:48';
+  const BUILD = 'r70 · 13:54';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
