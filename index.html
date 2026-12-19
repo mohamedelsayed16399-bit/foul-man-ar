@@ -131,10 +131,24 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         this.master.connect(this.ctx.destination);
       } catch (e) { this.ctx = null; }
     },
+    noiseBufs: null,
     noise(dur) {
-      const c = this.ctx, n = Math.floor(c.sampleRate * dur);
-      const buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
-      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+      const c = this.ctx, n = Math.max(1, Math.floor(c.sampleRate * dur));
+      if (!this.noiseBufs) this.noiseBufs = new Map();
+      let buf = this.noiseBufs.get(n);
+      if (!buf) {
+        buf = c.createBuffer(1, n, c.sampleRate);
+        const d = buf.getChannelData(0);
+        // a fixed generator, not Math.random. a punch used to build a fresh 5760-sample buffer and
+        // pull 5760 random numbers for it, every single hit: a cost on the audio path that made the
+        // same hit sound different every run, and a stream the harness could never reproduce.
+        let x = 0x9e3779b9;
+        for (let i = 0; i < n; i++) {
+          x = (x * 1664525 + 1013904223) >>> 0;
+          d[i] = ((x / 4294967296) * 2 - 1) * (1 - i / n);
+        }
+        this.noiseBufs.set(n, buf);
+      }
       const s = c.createBufferSource(); s.buffer = buf; return s;
     },
     // every kind of impact gets its own voice so the ear can tell them apart
@@ -3096,7 +3110,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r39 · 07:58';
+  const BUILD = 'r40 · 08:06';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
