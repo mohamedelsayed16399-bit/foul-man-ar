@@ -1350,7 +1350,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
           // the throw is telegraphed for 0.6s, so the answer is guard or dodge, not distance
           const throwReady = e.def.throwWind && dist > 105 && Math.abs(dz) < 0.3 && e.throwCd <= 0;
           const chargeLoaded = e.def.general && e.chargeCd <= 0;
-          if (canAttack && !chargeLoaded && (inRange || rangedReady || throwReady)) {
+          // FM.NO_SWING / FM.SWING_NOW exist for qa/check-opening.js: the gate on the first blow
+          // has to be provable in both directions - a street where nobody swings, and a street
+          // where everybody swings the instant he exists - and neither can be produced by tuning.
+          if (!FM.NO_SWING && canAttack && !chargeLoaded && (inRange || rangedReady || throwReady)) {
             if (activeAttackers < this.permits && this.attackGap <= 0) {
               activeAttackers++;
               e.token = true;
@@ -1447,6 +1450,13 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
           break;
         }
       }
+      // FM.SWING_NOW (qa/check-opening.js --burst): every man commits to a blow on his first frame,
+      // from whatever state he is in. The gate on the first swing must be able to go red in this
+      // direction as well as in the silent one, or it is only half a gate.
+      if (FM.SWING_NOW && !e.atk && e.state !== 'wind' && e.state !== 'act' && e.state !== 'charge' && e.state !== 'stun' && e.state !== 'down') {
+        e.state = 'wind'; e.t = 0;
+        e.atk = { spec: { wind: e.def.wind, act: e.def.act, rec: e.def.rec, dmg: e.def.dmg, range: e.def.range }, hit: false };
+      }
       e.x = clamp(e.x, ARENA_L + 2, ARENA_R - 2);
 
       // boss specials
@@ -1454,7 +1464,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         // a different fight, not a bigger one: the charge is his only attack that matters, and the
         // answer is to step out of the lane, not to trade. Parrying it works too, and pays more.
         e.chargeCd = (e.chargeCd == null ? 4.2 : e.chargeCd) - dt;
-        if (e.chargeCd <= 0 && e.state !== 'charge' && e.state !== 'wind' && e.state !== 'act' && e.state !== 'stun') {
+        if (!FM.NO_SWING && e.chargeCd <= 0 && e.state !== 'charge' && e.state !== 'wind' && e.state !== 'act' && e.state !== 'stun') {
           // a charge with the wall at his back is a charge into the wall: he waits for room instead
           const dir = sign(p.x - e.x) || e.face;
           const room = dir < 0 ? (e.x - (ARENA_L + 18)) : ((ARENA_R - 18) - e.x);
@@ -4852,7 +4862,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r131 · 21:23';
+  const BUILD = 'r132 · 21:29';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
