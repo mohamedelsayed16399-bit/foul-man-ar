@@ -92,8 +92,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   };
 
   const ENEMY = {
-    thug:   { hp: 40,  dmg: 7,  spd: 60,  spz: 0.44, range: 46, wind: 0.40, act: 0.10, rec: 0.52, h: 126,  sc: 100,  kbr: 1.0,  mass: 1.0 },
-    saes:   { hp: 54,  dmg: 10,  spd: 92,  spz: 0.55, range: 44, wind: 0.46, act: 0.10, rec: 0.46, h: 128,  sc: 180,  kbr: 0.9,  mass: 1.0, lunge: true },
+    thug:   { hp: 40,  dmg: 7,  spd: 60,  spz: 0.44, range: 46, wind: 0.40, act: 0.10, rec: 0.52, h: 126,  sc: 100,  kbr: 1.0,  mass: 1.0, throwWind: 0.60, throwDmg: 7, throwCd: 1.5 },
+    saes:   { hp: 54,  dmg: 10,  spd: 92,  spz: 0.55, range: 44, wind: 0.46, act: 0.10, rec: 0.46, h: 128,  sc: 180,  kbr: 0.9,  mass: 1.0, lunge: true, throwWind: 0.60, throwDmg: 8, throwCd: 1.4 },
     brute:  { hp: 110, dmg: 11, spd: 44,  spz: 0.30, range: 52, wind: 0.74, act: 0.12, rec: 0.70, h: 148, sc: 220,  kbr: 0.42, mass: 2.2 },
     thrower:{ hp: 34,  dmg: 6,  spd: 54,  spz: 0.40, range: 230, wind: 0.52, act: 0.06, rec: 0.95, h: 124,  sc: 150,  kbr: 1.1,  mass: 0.9, ranged: true },
     dog:    { hp: 30,  dmg: 5,  spd: 132, spz: 0.74, range: 36, wind: 0.30, act: 0.09, rec: 0.62, h: 66,  sc: 120,  kbr: 1.3,  mass: 0.55, low: true },
@@ -329,6 +329,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.botRng = FM.mulberry32((this.seed ^ 0x9e3779b9) >>> 0);
     this.botFlip = {};
     this.botLast = {};
+    this.botGuardHold = 0;
     this.state = 'title';
     this.time = 0;
     this.hitstop = 0;
@@ -426,7 +427,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       kbx: 0, dead: false, dying: 0, deathT: 0,
       side: rng() < 0.5 ? -1 : 1, zOff: (rng() - 0.5) * 0.26,
       token: false, think: 0, bob: 0,
-      specialCd: 2.5, phase: 0, roar: 0
+      specialCd: 2.5, throwCd: 1.6 + rng() * 1.4, phase: 0, roar: 0
     };
   }
   FM.Engine = Engine;
@@ -668,7 +669,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         this.addText(p.x, feetY(p.z) - 158, 'صد مثالي!', '#8ef0a4', 17);
         this.addParticles(p.x + p.face * 16, feetY(p.z) - 60, 14, '#9ef7c4', 1.3, 2.8);
         Sfx.parry();
-        if (opts.source) { opts.source.state = 'stun'; opts.source.t = 0; opts.source.atk = null; opts.source.token = false; }
+        if (opts.source) {
+          const wasSlam = !!(opts.source.atk && opts.source.atk.spec && opts.source.atk.spec.slam);
+          opts.source.state = 'stun'; opts.source.t = wasSlam ? -0.9 : 0;   // a parried slam is the opening
+          opts.source.atk = null; opts.source.token = false;
+        }
         p.punishT = 0.9;   // the parry is not a reward, it is a window: hit him while he is stopped
         return;
       }
@@ -1051,6 +1056,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         case 'chase': {
           if (p.dead) break;
           e.t += dt;
+          if (e.throwCd > 0) e.throwCd -= dt;
           e.face = sign(dxp) || e.face;
           const wantRange = e.def.ranged ? 150 : e.def.range * 0.78;
           const speed = e.def.spd * (e.enraged ? 1.25 : 1);
@@ -1077,14 +1083,20 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
           const canAttack = e.x > ARENA_L - 4 && e.x < ARENA_R + 4;
           const inRange = dist < e.def.range + 12 && Math.abs(dz) < 0.24;
           const rangedReady = e.def.ranged && dist > 80 && dist < e.def.range && Math.abs(dz) < 0.3 && e.specialCd <= 0;
-          if (canAttack && (inRange || rangedReady)) {
+          // backing off used to be a free answer to everything on the street. a rock reaches, and
+          // the throw is telegraphed for 0.6s, so the answer is guard or dodge, not distance
+          const throwReady = e.def.throwWind && dist > 105 && Math.abs(dz) < 0.3 && e.throwCd <= 0;
+          if (canAttack && (inRange || rangedReady || throwReady)) {
             if (activeAttackers < this.permits && this.attackGap <= 0) {
               activeAttackers++;
               e.token = true;
               e.state = 'wind'; e.t = 0;
               Sfx.tell();
-              e.atk = { spec: { wind: e.def.wind, act: e.def.act, rec: e.def.rec, dmg: e.def.dmg, range: e.def.range }, hit: false };
+              e.atk = { spec: throwReady
+                ? { wind: e.def.throwWind, act: 0.06, rec: 0.5, dmg: e.def.throwDmg, range: 240, throwIt: true }
+                : { wind: e.def.wind, act: e.def.act, rec: e.def.rec, dmg: e.def.dmg, range: e.def.range }, hit: false };
               if (e.def.ranged) e.specialCd = 2.4;
+              if (throwReady) e.throwCd = e.def.throwCd;
               this.attackGap = this.gapBase || 0.8;
             }
           }
@@ -1106,8 +1118,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
           e.t += dt;
           if (!e.atk.hit && e.t >= 0.02) {
             e.atk.hit = true;
-            if (e.def.ranged) {
-              this.spawnProjectile(e);
+            if (e.def.ranged || (e.atk.spec && e.atk.spec.throwIt)) {
+              this.spawnProjectile(e, e.atk.spec && e.atk.spec.throwIt ? e.atk.spec.dmg : null);
             } else {
               const inFront = (p.x - e.x) * e.face > -20;
               if (inFront && Math.abs(p.x - e.x) < e.atk.spec.range + 10 && Math.abs(p.z - e.z) < 0.22) {
@@ -1147,6 +1159,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       // boss specials
       if (e.def.boss && !p.dead) {
         e.specialCd -= dt;
+        // a boss you can only out-damage is a war of attrition: he shows the same telegraphed
+        // slam on a clock, and parrying it is the punish window
+        e.slamCd = (e.slamCd == null ? 4.5 : e.slamCd) - dt;
+        if (e.slamCd <= 0 && e.state !== 'wind' && e.state !== 'act') { this.bossSlam(e); e.slamCd = 4.5; }
         const hpFrac = e.hp / e.maxHp;
         if (hpFrac < 0.6 && e.phase === 0) { e.phase = 1; this.bossSlam(e); }
         if (hpFrac < 0.3 && e.phase === 1) { e.phase = 2; this.bossSlam(e); this.summonAdds(e); }
@@ -1160,7 +1176,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     const p = this.player;
     e.state = 'wind'; e.t = 0; e.token = false;
     Sfx.tell();
-    e.atk = { spec: { wind: 0.85, act: 0.2, rec: 0.7, dmg: 20, range: 120, slam: true }, hit: false };
+    e.atk = { spec: { wind: 0.85, act: 0.2, rec: 0.7, dmg: 30, range: 120, slam: true }, hit: false };
     this.addText(e.x, feetY(e.z) - e.def.h - 20, 'قصف!', '#ff9f43', 18);
     this.shake = Math.max(this.shake, 4);
     Sfx.horn();
@@ -1177,11 +1193,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.addText(e.x, feetY(e.z) - e.def.h - 40, 'نادي أصحابه!', '#ffd166', 15);
   };
 
-  Engine.prototype.spawnProjectile = function (e) {
+  Engine.prototype.spawnProjectile = function (e, dmg) {
     const p = this.player;
     this.projectiles.push({
-      x: e.x + e.face * 20, z: e.z, face: e.face, live: true,
-      vx: e.face * 430, t: 0, dmg: e.def.dmg, spin: 0
+      x: e.x + e.face * 20, z: clamp((dmg === null ? p.z : p.z), 0.05, 0.74), face: e.face, live: true,
+      vx: e.face * 430, t: 0, dmg: dmg || e.def.dmg, spin: 0
     });
     Sfx.whoosh();
   };
@@ -1351,7 +1367,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     const snap = { t: this.time, e: [], pr: [] };
     for (const e of this.enemies) {
       snap.e.push({ dead: e.dead, x: e.x, z: e.z, state: e.state, t: e.t,
-        range: e.def.range, wind: (e.atk && e.atk.spec) ? e.atk.spec.wind : 0, isEnemy: true });
+        range: e.def.range, wind: (e.atk && e.atk.spec) ? e.atk.spec.wind : 0,
+        throwIt: !!(e.atk && e.atk.spec && e.atk.spec.throwIt), isEnemy: true });
     }
     for (const pr of this.projectiles) snap.pr.push({ x: pr.x, z: pr.z });
     this.botHist.push(snap);
@@ -1379,6 +1396,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     // 2) is something about to land, judged on the delayed picture
     const mid = this.botSkill === 'mid';
     let danger = null, incoming = false;
+    if (this.botGuardHold > 0) this.botGuardHold -= dt;
     for (let i = 0; i < seen.e.length; i++) {
       const e = seen.e[i];
       if (mid) {
@@ -1387,6 +1405,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         this.botLast[i] = e.state;
       }
       if (e.dead) continue;
+      // a rock is in the air the moment the wind-up starts, and it arrives long after the guard
+      // would have come down: hold it through the flight
+      if (e.throwIt) this.botGuardHold = Math.max(this.botGuardHold, 0.9);
       const dx = Math.abs(e.x - p.x), dz = Math.abs(e.z - p.z);
       if (dz > 0.22 || dx > e.range + 34) continue;
       if (mid) {
@@ -1414,6 +1435,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     if (!mid && danger && danger.isEnemy && danger.wind >= 0.7 && (danger.wind - danger.t) < 0.34) {
       if (this.tryDodge(sign(p.x - danger.x) || 1, 0)) return;
     }
+    if (!mid && this.botGuardHold > 0) { inp.block = true; return; }
     if (danger) {
       if (danger.isEnemy) p.face = sign(danger.x - p.x) || p.face;
       inp.block = true;
@@ -3558,7 +3580,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r73 · 14:16';
+  const BUILD = 'r75 · 14:23';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
