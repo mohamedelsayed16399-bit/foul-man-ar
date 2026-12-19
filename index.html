@@ -3216,7 +3216,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     const ctx = this.ctx;
     ctx.save();
     ctx.fillStyle = 'rgba(6,14,10,0.82)'; ctx.fillRect(0, 0, W, H);
-    txt(ctx, 'خلصت الخمس موجات!', 180, 200, { size: 32, weight: 900, color: '#8ef0a4', outline: 'rgba(6,26,14,0.9)', ow: 6 });
+    // the count comes from the wave table, not from a word typed once: the panel said 'الخمس'
+    // over a six-wave run, and the number under it said the furthest wave was 6 — the panel
+    // argued with itself in front of the player
+    const nWaves = (FM.WAVES || []).length || 1;
+    const waveWord = nWaves === 1 ? 'موجة' : (nWaves === 2 ? 'موجتين' : (nWaves <= 10 ? 'موجات' : 'موجة'));
+    txt(ctx, 'خلصت ' + nWaves + ' ' + waveWord + '!', 180, 200, { size: 32, weight: 900, color: '#8ef0a4', outline: 'rgba(6,26,14,0.9)', ow: 6 });
     txt(ctx, 'الحتة بقت بتاعتك', 180, 240, { size: 15, weight: 700, color: '#ffd9a8' });
     txt(ctx, String(g.score), 180, 306, { size: 52, weight: 900, color: '#ffe9a8', outline: 'rgba(20,20,10,0.9)', ow: 6 });
     txt(ctx, 'أعلى كومبو: ' + g.maxCombo + ' ضربة', 180, 344, { size: 13, weight: 700, color: 'rgba(255,230,200,0.8)' });
@@ -3353,7 +3358,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r53 · 11:57';
+  const BUILD = 'r54 · 12:07';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
