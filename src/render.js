@@ -2045,15 +2045,15 @@
     const ctx = this.ctx;
     const k = clamp(g.hintTray / 3.4, 0, 1);
     const a = k > 0.85 ? (1 - k) / 0.15 : Math.min(1, k / 0.25);
-    const y = 604;
-    this.trayHintDraws.push({ x: 180, y: y, text: 'الصاج بيتكسر بالضربة التقيلة', alpha: a });
+    const y = 112;   // under the HUD: a teaching line must never sit on top of a button
+    this.trayHintDraws.push({ x: 156, y: y, x0: 24, x1: 24 + 264, text: 'الصاج بيتكسر بالتقيلة', alpha: a });
     ctx.save();
     ctx.globalAlpha = 0.86 * a;
     ctx.fillStyle = 'rgba(18,10,14,0.82)';
-    rr(ctx, 26, y - 22, 308, 30, 8); ctx.fill();
+    rr(ctx, 24, y - 21, 264, 28, 8); ctx.fill();   // stops short of the pause button at x=323
     ctx.strokeStyle = 'rgba(242,193,78,0.75)'; ctx.lineWidth = 1.6; ctx.stroke();
     ctx.globalAlpha = a;
-    txt(ctx, 'الصاج بيتكسر بالضربة التقيلة', 180, y, { size: 13, weight: 700, color: '#ffe9a8', align: 'center' });
+    txt(ctx, 'الصاج بيتكسر بالتقيلة', 156, y, { size: 12.5, weight: 700, color: '#ffe9a8', align: 'center' });
     ctx.restore();
   };
 
