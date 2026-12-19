@@ -228,6 +228,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         o.connect(g); g.connect(this.master); o.start(t + i * 0.06); o.stop(t + i * 0.06 + 0.13);
       });
     },
+    readyTick() {
+      try {
+        if (!this.on) return; this.init(); const c = this.ctx; if (!c) return;
+        this.tone('sine', 430, 330, 0.045, 0.06);
+      } catch (e) { /* audio must never break the fight */ }
+    },
     ready() {
       try {
         if (!this.on) return; this.init(); const c = this.ctx; if (!c) return;
@@ -617,10 +623,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
 
   Engine.prototype.playerDies = function () {
     const p = this.player;
-    p.hp = 0; p.dead = true; p.state = 'dead'; p.t = 0;
-    this.state = 'gameover';
+    p.hp = 0; p.dead = true; p.state = 'dying'; p.dying = 0.001; p.t = 0;
+    this.state = 'dying';
+    this.dyingT = 1.15;          // the fall, then the panel: never the panel on the killing frame
     this.best = Math.max(this.best, this.score);
-    this.showBanner('خلصت اللعب', '#ff6b57');
+    Sfx.ko();
   };
 
   /* ---------------- player ---------------- */
@@ -696,7 +703,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         this.sparks.push({ x: p.x + (i - 2) * 6.5, y: gy + ((i % 2) ? 7 : -6),
           a: -Math.PI / 2 + (i - 2) * 0.26, life: 0.26, max: 0.26, len: 9 + i * 1.6, w: 1.6 });
       }
-      Sfx.ready();
+      const gap = this.time - (this.lastReadyAt || -99);
+      this.lastReadyAt = this.time;
+      const urgent = p.hp <= p.maxHp * 0.35;    // low health: the finisher matters most
+      if (gap >= 5 || urgent) Sfx.ready(); else Sfx.readyTick();
     } else if (!ready) {
       p.chargeReady = false;
     }
@@ -1072,6 +1082,21 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
 
   /* ---------------- main step ---------------- */
   Engine.prototype.step = function (dt) {
+    if (this.state === 'dying') {
+      const p = this.player;
+      this.dyingT -= dt;
+      p.dying = Math.min(1, p.dying + dt / 0.38);
+      p.t += dt;
+      this.time += dt;
+      this.updateEnemies(dt * 0.22);        // the street does not stop the instant he does
+      this.updateProjectiles(dt * 0.22);
+      this.updateParticles(dt * 0.45);
+      this.tickFlash(dt);
+      this.tickBanner(dt);
+      if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 26);
+      if (this.dyingT <= 0) { this.state = 'gameover'; this.wavePhase = 'idle'; }
+      return;
+    }
     if (this.state === 'title' || this.state === 'upgrade' || this.state === 'gameover' || this.state === 'victory') {
       this.tickBanner(dt);
       this.time += 0;
@@ -2250,7 +2275,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     // entities, far to near; bodies on the floor always go behind the fighters
     const list = [];
     for (const e of g.enemies) list.push(e);
-    if (!g.player.dead || g.player.hp > 0) list.push(g.player);
+    if (!g.player.dead || g.player.hp > 0 || g.state === 'dying') list.push(g.player);
     const floor = f => (f.dead || f.state === 'down') ? 0 : (f.type === 'dog' ? 0.6 : 1);
     list.sort((a, b) => (floor(a) - floor(b)) || (a.z - b.z));
 
@@ -2796,6 +2821,15 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     if (g.state !== 'title') this.drawHUD(g);
     if (g.state === 'play') this.drawLastOne(g, dt);
     this.drawBanner(g);
+    if (g.state === 'dying') {
+      const k = clamp(1 - g.dyingT / 1.15, 0, 1);
+      ctx.save();
+      const vg = ctx.createRadialGradient(W / 2, H * 0.52, 60, W / 2, H * 0.52, W * 0.78);
+      vg.addColorStop(0, 'rgba(60,6,10,' + (0.10 * k).toFixed(3) + ')');
+      vg.addColorStop(1, 'rgba(26,2,4,' + (0.78 * k).toFixed(3) + ')');
+      ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
     if (g.state === 'title') this.drawTitle(g);
     else if (g.state === 'upgrade') this.drawUpgrade(g);
     else if (g.state === 'gameover') this.drawGameOver(g);
@@ -2824,7 +2858,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r28 · 04:50';
+  const BUILD = 'r29 · 04:56';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
@@ -2999,7 +3033,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       guard++;
     }
     if (acc > STEP * 6) acc = 0;
-    if (g.state === 'gameover' || g.state === 'victory') saveBest();
+    if (g.state === 'gameover' || g.state === 'victory' || g.state === 'dying') saveBest();
     if (g.wave !== lastWave) { lastWave = g.wave; if (g.score > 0) persistBest(Math.max(g.best, g.score)); }
     const t1 = performance.now();
     R.render(g, dt);
