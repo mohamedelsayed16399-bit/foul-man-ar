@@ -429,8 +429,23 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   };
 
   Engine.prototype.showBanner = function (text, color) {
+    // banners queue instead of cutting each other off: "wave cleared" then "wave 4"
+    if (this.bannerT > 0.3 && this.banner && this.banner.text !== text) {
+      this.bannerQueue = this.bannerQueue || [];
+      if (this.bannerQueue.length < 3) this.bannerQueue.push({ text, color: color || '#fff' });
+      return;
+    }
     this.banner = { text, color: color || '#fff' };
     this.bannerT = 1.9;
+  };
+
+  Engine.prototype.tickBanner = function (dt) {
+    if (this.bannerT > 0) { this.bannerT -= dt; return; }
+    if (this.bannerQueue && this.bannerQueue.length) {
+      const nx = this.bannerQueue.shift();
+      this.banner = { text: nx.text, color: nx.color };
+      this.bannerT = 1.9;
+    }
   };
 
   Engine.prototype.waveCleared = function () {
@@ -1038,7 +1053,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   /* ---------------- main step ---------------- */
   Engine.prototype.step = function (dt) {
     if (this.state === 'title' || this.state === 'upgrade' || this.state === 'gameover' || this.state === 'victory') {
-      if (this.bannerT > 0) this.bannerT -= dt;
+      this.tickBanner(dt);
       this.time += 0;
       if (this.state === 'upgrade' && this.bot) this.chooseUpgrade(0);
       return;
@@ -1055,7 +1070,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     if (this.flashScreen > 0) this.flashScreen -= dt * 2.4;
     if (this.hurtT > 0) this.hurtT -= dt;
     if (this.attackGap > 0) this.attackGap -= d;
-    if (this.bannerT > 0) this.bannerT -= dt;
+    this.tickBanner(dt);
 
     if (this.bot) this.applyBot(d);
 
@@ -1346,8 +1361,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   function drawFist(ctx, x, y, ang, col, dark) {
     ctx.save();
     ctx.translate(x, y); ctx.rotate(ang * 0.35);
-    ctx.fillStyle = col; rr(ctx, -3.6, -3.4, 7.6, 6.8, 3.2); ctx.fill();
-    ctx.strokeStyle = dark; ctx.lineWidth = 2.2; ctx.stroke();
+    ctx.fillStyle = col; rr(ctx, -3.8, -3.6, 8.0, 7.2, 3.4); ctx.fill();
+    ctx.strokeStyle = dark || '#241a16'; ctx.lineWidth = 2.4; ctx.stroke();
+    // knuckle line: reads as a hand even at phone size and even mid-flash
+    ctx.strokeStyle = 'rgba(40,20,16,0.55)'; ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.moveTo(-2.4, -1.2); ctx.lineTo(2.6, -1.2); ctx.stroke();
     ctx.restore();
   }
 
@@ -1603,43 +1621,31 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         ctx.beginPath(); ctx.moveTo(-11, -5.6); ctx.quadraticCurveTo(0, -9.6, 11.2, -5.2);
         ctx.lineTo(11, -3); ctx.quadraticCurveTo(0, -7.2, -11, -3.2); ctx.closePath(); ctx.fill();
       }
-      // eyes
-      ctx.beginPath(); ctx.ellipse(5.6, 0.1, 2.5, 2.9, 0, 0, TAU);
-      ctx.fillStyle = '#fdf7ee'; ctx.fill();
-      ctx.strokeStyle = 'rgba(30,16,12,0.55)'; ctx.lineWidth = 0.9; ctx.stroke();
-      ctx.beginPath(); ctx.arc(6.4, 0.2, 1.35, 0, TAU);
-      ctx.fillStyle = '#20140f'; ctx.fill();
-      ctx.beginPath(); ctx.arc(6.9, -0.5, 0.5, 0, TAU);
-      ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fill();
-      // brow
-      ctx.strokeStyle = pal.hair; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(2.4, -4.2); ctx.lineTo(8.8, -3.6); ctx.stroke();
-      // nose
-      ctx.fillStyle = pal.skin2;
-      ctx.beginPath(); ctx.moveTo(10.4, 0.6); ctx.lineTo(12.8, 2.8); ctx.lineTo(9.8, 3.2); ctx.closePath(); ctx.fill();
-      // moustache + mouth
-      ctx.fillStyle = pal.hair;
-      ctx.beginPath(); ctx.ellipse(7.2, 4.8, 3.9, 1.7, -0.08, 0, TAU); ctx.fill();
-      ctx.strokeStyle = 'rgba(60,20,16,0.8)'; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.moveTo(5.4, 7.8); ctx.lineTo(9.4, 7.5); ctx.stroke();
       if (type === 'boss') {
         ctx.fillStyle = '#141018'; rr(ctx, 1.8, -3.8, 11.6, 4.2, 1.8); ctx.fill();
         ctx.fillStyle = 'rgba(255,255,255,0.45)';
         ctx.beginPath(); ctx.moveTo(3, -3.2); ctx.lineTo(6.2, -3.2); ctx.lineTo(4.2, -1); ctx.closePath(); ctx.fill();
       }
     }
-    if (tint) {
-      // mid-hit the body goes white: keep eyes, brow and mouth so the head never reads blank
-      ctx.fillStyle = 'rgba(26,14,12,0.92)';
-      ctx.beginPath(); ctx.arc(6.4, 0.2, 1.7, 0, TAU); ctx.fill();
-      ctx.beginPath(); ctx.arc(2.6, 0.4, 1.2, 0, TAU); ctx.fill();
-      ctx.strokeStyle = 'rgba(26,14,12,0.9)'; ctx.lineWidth = 2.1; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(2.4, -4.4); ctx.lineTo(8.8, -3.8); ctx.stroke();
-      ctx.strokeStyle = 'rgba(26,14,12,0.75)'; ctx.lineWidth = 1.7;
-      ctx.beginPath(); ctx.moveTo(5.2, 7.6); ctx.lineTo(9.6, 7.3); ctx.stroke();
-      ctx.fillStyle = 'rgba(26,14,12,0.5)';
-      ctx.beginPath(); ctx.ellipse(7.2, 4.6, 3.6, 1.5, -0.08, 0, TAU); ctx.fill();
-    }
+    // ---- one shared face for every type and every state -------------------
+    // (sclera + pupil, never a solid hole; ink chosen to survive the hit-whitewash)
+    const ink = tint ? '#20120f' : '#20140f';
+    ctx.beginPath(); ctx.ellipse(5.0, 0.6, 3.0, 3.3, 0, 0, TAU);
+    ctx.fillStyle = '#fdf7ee'; ctx.fill();
+    ctx.strokeStyle = 'rgba(30,16,12,0.65)'; ctx.lineWidth = 1.0; ctx.stroke();
+    ctx.beginPath(); ctx.arc(5.9, 0.7, 1.5, 0, TAU); ctx.fillStyle = ink; ctx.fill();
+    ctx.beginPath(); ctx.arc(6.5, -0.1, 0.55, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fill();
+    // brow: same weight and ink as the mouth so neither can fade out alone
+    ctx.strokeStyle = tint ? '#20120f' : pal.hair; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0.8, -4.8); ctx.lineTo(9.4, -3.9); ctx.stroke();
+    // nose
+    ctx.fillStyle = tint ? 'rgba(70,40,32,0.85)' : pal.skin2;
+    ctx.beginPath(); ctx.moveTo(9.6, 0.4); ctx.lineTo(12.4, 2.8); ctx.lineTo(9.2, 3.3); ctx.closePath(); ctx.fill();
+    // moustache + mouth, spread across the lower face
+    ctx.fillStyle = tint ? 'rgba(36,20,16,0.85)' : pal.hair;
+    ctx.beginPath(); ctx.ellipse(6.4, 4.9, 4.3, 1.5, -0.06, 0, TAU); ctx.fill();
+    ctx.strokeStyle = tint ? '#20120f' : 'rgba(60,20,16,0.85)'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(3.4, 9.2); ctx.lineTo(9.6, 8.9); ctx.stroke();
     ctx.restore();
     ctx.restore();
   }
@@ -2381,15 +2387,16 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     if (g.state === 'play' && alive === 1 && this.lastAlive !== 1) this.lastOneT = 1.0;
     this.lastAlive = alive;
     if (!this.lastOneT || this.lastOneT <= 0) return;
+    if (g.bannerT > 0) return;   // never talk over a banner
     this.lastOneT -= 1 / 60;
     const k = clamp(this.lastOneT / 1.0, 0, 1);
     const a = k > 0.8 ? (1 - k) / 0.2 : Math.min(1, k / 0.25);
     const pop = 1 + (1 - k) * 0.25;
     ctx.save();
     ctx.globalAlpha = a;
-    ctx.translate(180, 300);
+    ctx.translate(180, 152);
     ctx.scale(pop, pop);
-    txt(ctx, 'آخر واحد!', 0, 0, { size: 30, weight: 900, color: '#ffd166', outline: 'rgba(60,10,10,0.95)', ow: 6 });
+    txt(ctx, 'آخر واحد!', 0, 0, { size: 24, weight: 900, color: '#ffd166', outline: 'rgba(60,10,10,0.95)', ow: 6 });
     ctx.restore();
   };
 
