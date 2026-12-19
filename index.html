@@ -2943,7 +2943,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r31 · 05:19';
+  const BUILD = 'r32 · 05:35';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
@@ -3134,6 +3134,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   window.addEventListener('pagehide', () => { if (g.score > 0) persistBest(Math.max(g.best, g.score)); });
 
   /* ---------------- build fingerprint ---------------- */
+  // the stamp the eye reads is the badge; the stamp a tool reads is this one, so a harness never has
+  // to scrape page text and guess which number is the build
+  window.BUILD = BUILD;
   console.info('[فول مان] build ' + BUILD + ' · ' + location.href);
   window.__TEST = {
     build: BUILD,
