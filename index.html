@@ -350,6 +350,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.upgradeChoices = [];
     this.upgradePicked = null;
     this.upgradeCounts = {};
+    this.recordBeat = false;   // the run has already announced passing the record it started from
     this.banner = null;
     this.bannerT = 0;
     this.stats = {
@@ -1264,6 +1265,14 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.updatePickups(d);
     this.updateParticles(d);
     this.updateWave(d);
+    // the moment the run passes the record it started from. once per run, said where the player is
+    // looking, because the two numbers that prove it live in opposite corners of the screen
+    if (!this.recordBeat && this.bestAtStart > 0 && this.score > this.bestAtStart) {
+      this.recordBeat = true;
+      this.addText(this.player.x, feetY(this.player.z) - 74, 'رقم جديد', '#ffe27a', 19);
+      const t = this.texts[this.texts.length - 1];
+      if (t) { t.life = 1.5; t.max = 1.5; t.vy = -14; }
+    }
   };
 
   // one number for "how many are left in this wave": enemies on their feet plus the ones still queued
@@ -3395,7 +3404,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r58 · 13:04';
+  const BUILD = 'r59 · 13:08';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
@@ -3441,6 +3450,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     g.hintDodge = !dodged();
     g.best = Math.max(g.best, readBest());
     g.bestAtStart = g.best;   // so the game-over panel can tell a new record from the standing one
+    g.recordBeat = false;
     if (startWave > 1) {
       g.wave = startWave - 1;
       g.enemies = [];
