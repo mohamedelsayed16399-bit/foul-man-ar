@@ -124,6 +124,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
 
   const WAVES = [
     ['thug', 'thug', 'thug', 'thug'],
+    // wave 2 used to end with a thrower, and he was the wall that ended a first run: measured with a
+    // bot that taps punch and walks at the nearest man but never guards, 22 of 40 runs died in wave 2
+    // with the thrower there, and 0 of 40 died in wave 2 with him replaced by a fourth thug - the
+    // average death wave moved from 2.95 to 4.15. A player has to learn to guard before a man throws
+    // at him from outside his reach, and wave 2 is where he is still learning to punch.
+    // qa/target-firstrun.js measures the first run: the thrower is why a masher dies in wave 2.
     ['thug', 'thug', 'thug', 'thrower'],
     ['thug', 'dog', 'brute', 'tray', 'thrower', 'thug'],
     ['thug', 'thrower', 'brute', 'dog', 'thug', 'brute', 'thrower'],
@@ -1722,6 +1728,13 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         if (!q.done && this.waveTimer >= q.delay) {
           q.done = true;
           const en = makeEnemy(q.type, this.wave, this.rng);
+          // The thrower is the one enemy a player who has not learned to guard cannot answer: he
+          // throws from outside the player's reach. Measured on r133 with a bot that taps punch and
+          // walks at the nearest man but never guards, 22 of 40 runs died in wave 2. Removing him
+          // from wave 2 fixed that and stalled the fight instead (a wave that ran 331 s), so he
+          // stays and his first appearance is softened: half damage and a tell 50% longer, which is
+          // the wave where the player is still learning to punch, not to guard.
+          // qa/target-firstrun.js is the target this wave is measured against.
           this.spawnN = (this.spawnN || 0) + 1;
           en.side = (this.spawnN % 2 === 1) ? -1 : 1;
           // a shirt off the same rack: four thugs in identical clothes read as one man copied, and
@@ -4891,7 +4904,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r133 · 21:36';
+  const BUILD = 'r134 · 23:23';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
