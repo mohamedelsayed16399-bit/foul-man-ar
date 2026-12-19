@@ -66,6 +66,7 @@ Every check has a positive control that must fail when the fix is removed:
 | `check-midbot.js`  | there is a player in the middle, and the floor still bites        | `--noguard`    |
 | `check-audit.py`   | every screen at 360x800: nothing cut off, no label under 12px, every line at 4.5:1, no two visible lines sharing space | `--control` |
 | `check-telegraph.js` | every enemy wind-up starts on screen (the "!" and the body)     | `--offscreen`  |
+| `check-reaction.js`  | every attack at every wave leaves a human-sized window from the "!" to the hit | `--tight` |
 | `check-opening.js` | the first 30 s: first enemy, first punch, first hit, first KO, dead air | the old 1.1 s / 0.35 s pacing runs automatically and must fail |
 | `check-perf.py`    | a frame at 360x800 dpr 2 draws inside the 16.7 ms budget                | the same draw at 4x the pixels must cost at least twice as much |
 
@@ -178,6 +179,22 @@ it printed is not the number of something else.** The logo measured 1.27:1 becau
 its rim; the combo pill measured 2.2:1 because the ring sampled the street outside the plate; the
 mid-rung gate read luck because a 40% floor sat on a 38% truth. Each one reported a defect that was
 not there, and each would have sent the next person to fix the wrong file.
+
+## The window a blow gives you (r88)
+
+`check-reaction.js` reads the engine's own `windFor(type, wave)` - not a copy of the table - and
+prints the tightest tell in the game. Late waves shorten wind-ups, and the dog's 0.30 s came out at
+**0.246 s at wave 6**, under the time a person needs to see the "!" and choose block, dodge or step.
+A blow nobody can answer is not difficulty, it is a coin toss. The dog now keeps its full 0.30 s at
+every wave: the fastest enemy on the street is allowed to be fast, it is not allowed to be
+unanswerable. The control (`--tight`) restores the old world with the shrink doubled and 16 windows
+fall under the floor.
+
+**What that cost, measured:** the perfect rung went 30/40 -> 24/40 while the middle rung went
+13/40 -> 18/40. The parry count on the perfect bot jumped 6.7 -> 16.5: a longer dog tell means it
+parries the dog more, and parrying a dog stuns it for a second and keeps it alive, so the wave drags
+and the damage lands anyway. **Parrying the fastest enemy is a trap** - that is a design question for
+its own round, not something to paper over here.
 
 ## Scorecard (r85)
 
