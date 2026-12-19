@@ -1778,6 +1778,14 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     general: [['#3d4a2a', '#2a341c']],
     player:  [['#f6f1e6', '#d8d0bd']]
   };
+  // every fighter already had a shadow tone per limb (skin2, pants2); it sat so close to the base
+  // that an arm read as one flat bar. Deepen the shadow side once, here, for every type at once.
+  for (const k in PAL) {
+    const p = PAL[k];
+    if (p && p.skin) p.skin2 = mixHex(p.skin, p.dark, 0.34);
+    if (p && p.pants) p.pants2 = mixHex(p.pants, p.dark, 0.38);
+  }
+
   function withVariant(pal, type, variant) {
     const set = VARIANTS[type];
     if (!set || variant == null) return pal;
@@ -1891,7 +1899,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
     ctx.strokeStyle = tint ? '#ffffff' : col; ctx.lineWidth = w2; ctx.stroke();
     // the lit edge: the same limb carries two values, and the light is from the top-left for every
-    // one of them. One thin stroke on the upper-left side, and a limb stops being a flat bar
+    // one of them
     if (!tint) {
       ctx.strokeStyle = 'rgba(255,244,214,0.20)';
       ctx.lineWidth = Math.max(1, w1 * 0.30);
@@ -4176,7 +4184,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r99 · 17:22';
+  const BUILD = 'r100 · 17:30';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
