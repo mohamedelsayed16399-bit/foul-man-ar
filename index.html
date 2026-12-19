@@ -943,7 +943,15 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         p.punishT = 0.9;   // the parry is not a reward, it is a window: hit him while he is stopped
         return;
       }
-      const chip = Math.max(1, Math.round(dmg * 0.06));
+      // Chip is the price of guarding, and it is priced by timing: a guard raised just outside the
+      // parry window costs a sliver, a guard held for a second costs half the blow. Flat chip was a
+      // constant that could not tell a player who times his guard from one who holds the button, and
+      // it was small enough that a player on low health could hold block for ever - measured, a bot
+      // at 22 hp blocked a thrower for 125 s and the wave could neither end nor be lost.
+      // FM.LEGACY_CHIP restores the flat 6% for qa/hunt-stall.js's control.
+      const early = Math.max(0, p.blockT - (PSTAT.parryWindow + p.parryBonus));
+      const chipFrac = FM.LEGACY_CHIP ? 0.06 : clamp(0.06 + early * (FM.CHIP_RATE || 0.90), 0.06, 0.55);
+      const chip = Math.max(1, Math.round(dmg * chipFrac));
       // guarding never kills outright - but a player already down to his last point does not become
       // immortal by holding the button. At 1 hp the next guarded blow finishes him: otherwise a
       // player can stand at the wall with block held forever, and the wave can neither end nor be
@@ -4929,7 +4937,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r139 · 23:36';
+  const BUILD = 'r140 · 23:46';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
