@@ -1234,6 +1234,13 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   'use strict';
   const FM = global.FM;
   const { W, H, clamp, lerp, sign, feetY, depthScale } = FM;
+
+  // A drawing-only random stream. The camera shake used Math.random, which meant two calls per frame
+  // in the browser and none in a headless harness with no renderer: the same seed then produced
+  // different numbers in the two places. This stream is deterministic, so a picture is reproducible
+  // and a measurement is not secretly reading a different world.
+  const vrnd = FM.mulberry32(0x5EED1234);
+  FM.vrnd = vrnd;
   const TAU = Math.PI * 2;
 
   function rr(ctx, x, y, w, h, r) {
@@ -2897,7 +2904,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       ctx.scale(pz, pz);
       ctx.translate(-W / 2, -H * 0.58);
     }
-    if (sh > 0.3) ctx.translate((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh);
+    if (sh > 0.3) ctx.translate((vrnd() - 0.5) * sh, (vrnd() - 0.5) * sh);
     const wz = this.worldZoom || 1;
     if (wz !== 1) { ctx.translate(W / 2, H * 0.74); ctx.scale(wz, wz); ctx.translate(-W / 2, -H * 0.74); }
     ctx.drawImage(this.bd, 0, 0, W, H);
@@ -2974,7 +2981,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r33 · 05:57';
+  const BUILD = 'r34 · 06:20';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
