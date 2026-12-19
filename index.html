@@ -399,7 +399,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     // wave 8 of endless is a boss fight with three men behind him, not a crowd with a boss in it:
     // eight bodies plus a boss is a wall, and the measured run dies there without seeing him
     const bossHere = n % 8 === 0;
-    const count = bossHere ? 3 : Math.min(9, 4 + Math.floor(n / 2));
+    // the endless ladder was a cliff: wave 7 opened with seven bodies where wave 6 had six, and the
+    // ninth body arrived at wave 10. It climbs by one body every other wave now and only reaches
+    // nine at wave 17 - the same ceiling, further away.
+    const count = bossHere ? 3 : Math.min(9, 4 + Math.floor((n - 6) / 2));
     for (let i = 0; i < count; i++) out.push(pool[Math.floor((rng ? rng() : 0.5) * pool.length)]);
     if (bossHere) out.unshift('general');
     else if (n % 5 === 0) out.unshift('boss');
@@ -517,7 +520,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     // endless only: past wave 6 the health ramp was the only thing growing, so a competent player
     // could stand in the street forever - the enemies took longer to kill and never hit harder.
     // waves 1-6 keep deep = 0 and are untouched.
-    const deep = Math.max(0, wave - 6);
+    const deep = Math.max(0, wave - 9);
     const deepDmg = Math.min(2.0, 1 + deep * 0.05);
     const deepSpd = Math.min(1.25, 1 + deep * 0.015);
     const d = Object.assign({}, base, {
@@ -1233,7 +1236,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
           // one lane away can never reach, and the wave would never end
           const wantZ = clamp(Math.abs(dxp) < e.def.range + 30 ? p.z : p.z + e.zOff, 0.06, 0.72);
           if (Math.abs(wantZ - e.z) > 0.04) mvz = sign(wantZ - e.z);
-          // separation from other enemies
+          // separation from other enemies (a boss is not shoved around by his own men)
           for (const o of this.enemies) {
             if (o === e || o.dead) continue;
             const d = Math.abs(o.x - e.x);
@@ -3935,7 +3938,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r95 · 16:59';
+  const BUILD = 'r96 · 17:06';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
