@@ -1323,12 +1323,17 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
 
       switch (e.state) {
         case 'enter': {
+          e.t += dt;
           const target = dxp > 0 ? ARENA_L + 40 : ARENA_R - 40;
           const dir = sign(target - e.x);
           e.x += dir * e.def.spd * 1.15 * dt;
           e.face = dir;
           e.walkPhase += dt * 9;
-          if ((dir > 0 && e.x >= target) || (dir < 0 && e.x <= target)) { e.state = 'chase'; e.t = 0; }
+          // and a man who cannot reach the mark - blocked, shoved, or spawned past it - joins the
+          // fight anyway rather than walking at it forever. A wave may never depend on a walk-in
+          // arriving somewhere exact.
+          const arrived = (dir > 0 && e.x >= target) || (dir < 0 && e.x <= target);
+          if (arrived || (e.t > 2.5 && !FM.LEGACY_ENTER)) { e.state = 'chase'; e.t = 0; }
           break;
         }
         case 'chase': {
@@ -1507,8 +1512,13 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     // with several heads. The gap is about a body's width, so shoulders can touch and silhouettes
     // cannot merge. A man mid-swing, stunned or on the floor is left alone: shoving him would move
     // the hitbox his swing was aimed with, and his punch would whiff for no visible reason.
+    // 'enter' is in this list because two men walking to the same point push each other apart by
+    // exactly the amount they walk, which is a deadlock, not a crowd: measured on seed 4242 with two
+    // thugs entering from the left, they sat 44 px apart - one body width - for 130 s, never reached
+    // the target, never left 'enter', and the wave could not end. A man walking in is not a man to
+    // be shoved; the separation picks them up again the moment they are chasing.
     const STUCK = f => f.dead || f.state === 'dying' || f.state === 'down' || f.state === 'wind'
-      || f.state === 'act' || f.state === 'stun';
+      || f.state === 'act' || f.state === 'stun' || (f.state === 'enter' && !FM.LEGACY_ENTER);
     for (let i = 0; i < this.enemies.length; i++) {
       const a = this.enemies[i];
       if (STUCK(a)) continue;
@@ -4919,7 +4929,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r137 · 23:33';
+  const BUILD = 'r139 · 23:36';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
