@@ -443,8 +443,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.gapBase = Math.max(0.4, 1.05 - (this.wave - 1) * 0.12);
     this.waveStart = this.time;
     this.stats.waves.push({ wave: this.wave, start: this.time, enemies: def.length });
-    this.showBanner('الموجة ' + this.wave + (this.wave % 5 === 0 ? ' — الزعيم' : ''), this.wave % 5 === 0 ? '#ff6b57' : '#ffd166');
-    if (this.wave % 5 === 0) Sfx.horn();
+    // the warning follows the wave's actual line-up, not the wave number: the boss sits in wave 6
+    // of the campaign, and a player told 'الزعيم' on 5 and nothing on 6 was warned about the wrong
+    // wave in both directions
+    const bossWave = def.indexOf('boss') >= 0;
+    this.showBanner('الموجة ' + this.wave + (bossWave ? ' — الزعيم' : ''), bossWave ? '#ff6b57' : '#ffd166');
+    if (bossWave) Sfx.horn();
   };
 
   Engine.prototype.showBanner = function (text, color) {
@@ -3358,7 +3362,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r54 · 12:07';
+  const BUILD = 'r55 · 12:27';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
