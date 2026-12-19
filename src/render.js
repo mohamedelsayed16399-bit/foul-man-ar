@@ -2154,18 +2154,41 @@
   /* ---------------- hud ---------------- */
   Renderer.prototype.drawHUD = function (g) {
     const ctx = this.ctx, p = g.player;
+    // every element the HUD draws registers the rectangle it occupies and the text runs it drew,
+    // with the font size the drawing itself set. the layout test reads this list and nothing else:
+    // a rect copied into a test is a rect that can drift away from the drawing while the test stays
+    // green, which is a test that documents the code instead of checking it.
+    this.hudRects = [];
+    const _hudRealFill = ctx.fillText, _hudRealStroke = ctx.strokeText, _hudSelf = this;
+    let _hudCur = null;
+    const _hudNote = function (s, x, y) {
+      if (!_hudCur) return;
+      const m = /(\d+(?:\.\d+)?)px/.exec(String(ctx.font || ''));
+      _hudCur.texts.push({ s: String(s), x: x, y: y, size: m ? parseFloat(m[1]) : 0 });
+    };
+    ctx.fillText = function () { _hudNote.apply(null, arguments); return _hudRealFill.apply(ctx, arguments); };
+    ctx.strokeText = function () { _hudNote.apply(null, arguments); return _hudRealStroke.apply(ctx, arguments); };
+    const hudEl = function (name, x0, y0, x1, y1) {
+      _hudCur = { name: name, x0: x0, y0: y0, x1: x1, y1: y1, texts: [] };
+      _hudSelf.hudRects.push(_hudCur);
+      return _hudCur;
+    };
+    const hudEnd = function () { _hudCur = null; };
     ctx.save();
     rr(ctx, 6, 6, 348, 84, 16);
     ctx.fillStyle = 'rgba(10,6,12,0.92)'; ctx.fill();
     ctx.strokeStyle = 'rgba(242,193,78,0.45)'; ctx.lineWidth = 1.6; ctx.stroke();
 
     // avatar
+    hudEl('avatar', 16.5, 27.5, 57.5, 68.5);
     drawPortrait(ctx, 37, 48, 19, 'player');
     ctx.strokeStyle = 'rgba(242,193,78,0.8)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(37, 48, 20.5, 0, TAU); ctx.stroke();
+    hudEnd();
 
     // hp
     const hpW = 162, hpX = 78, hpY = 26;
+    hudEl('hp bar', hpX, hpY, hpX + hpW, hpY + 16);
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; rr(ctx, hpX, hpY, hpW, 16, 8); ctx.fill();
     const hpk = clamp(p.hp / p.maxHp, 0, 1);
     const hg = ctx.createLinearGradient(hpX, 0, hpX + hpW, 0);
@@ -2188,6 +2211,7 @@
     // plus the seconds it has left, so it reads without a word.
     if (p.weaponT > 0) {
       const wW = 78, wX = hpX, wY = hpY + 20;
+      hudEl('weapon bar', wX - 11, wY - 2, wX + wW, wY + 11);
       ctx.fillStyle = 'rgba(0,0,0,0.55)'; rr(ctx, wX, wY, wW, 8, 4); ctx.fill();
       ctx.fillStyle = '#a9702f';
       rr(ctx, wX + 1.5, wY + 1.5, (wW - 3) * clamp(p.weaponT / 25, 0, 1), 5, 2.5); ctx.fill();
@@ -2198,13 +2222,17 @@
       ctx.beginPath(); ctx.moveTo(wX - 9, wY + 9); ctx.lineTo(wX - 3, wY - 1); ctx.stroke();
       ctx.strokeStyle = '#8a5524'; ctx.lineWidth = 3.2; ctx.stroke();
       ctx.lineCap = 'butt';
+      hudEnd();
     }
 
+    hudEl('name line', hpX + 2, 60, hpX + 70, 84);
     txt(ctx, 'فول مان', hpX + 2, 72, { size: 13, weight: 900, color: '#ffd166', align: 'left' });
+    hudEnd();
 
     // right: score / best / wave. both numbers carry their own label: a bare number sitting above a
     // smaller number told the player nothing, and this block is the first thing they read.
     const newRec = g.best > 0 && g.score > g.best;
+    hudEl('score block', 250, 14, 348, 54);
     const scSize = g.score >= 100000 ? 13 : (g.score >= 10000 ? 16 : 19);
     txt(ctx, 'نقاط', 300, 25, { size: 13, weight: 700, color: 'rgba(255,226,190,0.94)', align: 'right' });
     txt(ctx, String(g.score), 348, 26, { size: scSize, weight: 900, color: '#ffe9a8', align: 'right' });
@@ -2233,6 +2261,8 @@
       ctx.fillStyle = '#ffd166'; ctx.fill();
       if (FM.tag) FM.tag('record-star', { x: sx, y: sy, r: r1 });
     }
+    hudEnd();
+    hudEl('wave block', 176, 54, 348, 80);
     ctx.fillStyle = 'rgba(146,28,34,0.96)';
     rr(ctx, 276, 58, 68, 20, 10); ctx.fill();
     txt(ctx, 'الموجة ' + g.wave, 310, 68, { size: 13, weight: 900, color: '#fff3d6' });
@@ -2248,6 +2278,7 @@
         txt(ctx, 'فاضل ' + alive, 207, 68, { size: 13, weight: 900, color: last ? '#fff3d6' : 'rgba(255,240,214,0.96)' });
       }
     }
+    hudEnd();
 
     // combo
     if (g.combo > 1) {
@@ -2258,6 +2289,7 @@
       const COLOUR = ['#ffd166', '#ffb03d', '#ff7f3d', '#ff5c4d'];
       const pw = 90 + tier * 16, ph = 24 + tier * 5;
       const cx = 8 + pw / 2;            // anchored to the left edge so a wide pill never runs off screen
+      hudEl('combo pill', cx - pw / 2 - 5, 126 - ph / 2 - 5, cx + pw / 2 + 5, 126 + ph / 2 + 5);
       ctx.save();
       // the pill used to fade to 45% as the window closed, which put its own number under 3:1 at the
       // exact moment the player looks to see whether the chain is still alive. It fades to 80% now
@@ -2282,19 +2314,27 @@
       txt(ctx, g.combo + ' كومبو', 0, 1, { size: 13 + tier * 1.6, weight: 900, color: COLOUR[tier] });
       ctx.restore();
     }
+    hudEnd();
 
     // boss bar
     const boss = g.enemies.find(e => e.def && e.def.boss && !e.dead);
     if (boss) {
-      ctx.fillStyle = 'rgba(0,0,0,0.6)'; rr(ctx, 40, 92, 280, 20, 10); ctx.fill();
+      // 36..304, not 40..320: the old bar ran into the pause button at x=319, which is a control
+      // under a HUD element - exactly what the layout rule forbids, and it only showed up when the
+      // bar started registering its own rect instead of the test carrying a copy of the number
+      hudEl('boss bar', 36, 92, 304, 112);
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; rr(ctx, 36, 92, 268, 20, 10); ctx.fill();
       const bk = clamp(boss.hp / boss.maxHp, 0, 1);
-      const bg = ctx.createLinearGradient(40, 0, 320, 0);
+      const bg = ctx.createLinearGradient(36, 0, 304, 0);
       bg.addColorStop(0, '#8a1f2a'); bg.addColorStop(1, '#ff5c4d');
-      ctx.fillStyle = bg; rr(ctx, 42, 98, 276 * bk, 10, 5); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,120,90,0.8)'; ctx.lineWidth = 1.4; rr(ctx, 40, 92, 280, 20, 10); ctx.stroke();
-      txt(ctx, 'المعلم', 180, 103, { size: 13, weight: 900, color: '#ffe0d0', outline: 'rgba(30,6,8,0.9)', ow: 3 });
+      ctx.fillStyle = bg; rr(ctx, 38, 98, 264 * bk, 10, 5); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,120,90,0.8)'; ctx.lineWidth = 1.4; rr(ctx, 36, 92, 268, 20, 10); ctx.stroke();
+      txt(ctx, 'المعلم', 170, 103, { size: 13, weight: 900, color: '#ffe0d0', outline: 'rgba(30,6,8,0.9)', ow: 3 });
+      hudEnd();
     }
     ctx.restore();
+    ctx.fillText = _hudRealFill; ctx.strokeText = _hudRealStroke;
+    _hudCur = null;
   };
 
   Renderer.prototype.drawLastOne = function (g, dt) {
