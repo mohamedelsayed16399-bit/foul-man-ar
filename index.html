@@ -477,7 +477,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     if (w) { w.end = this.time; w.clear = true; }
     this.wavePhase = 'clear';
     this.waveTimer = 0;
-    this.score += 250 * this.wave;
+    const bonus = 250 * this.wave;
+    this.score += bonus;
+    // the score jumped by a number nobody saw arrive: say the number where the player is looking
+    this.addText(this.player.x, feetY(this.player.z) - 58, '+' + bonus, '#ffe27a', 20);
+    const bonusText = this.texts[this.texts.length - 1];
+    if (bonusText) { bonusText.life = 1.6; bonusText.max = 1.6; bonusText.vy = -16; }   // a reward lingers longer than a hit number
     this.showBanner('خلصت الموجة ' + this.wave, '#8ef0a4');
   };
 
@@ -3390,7 +3395,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r57 · 12:59';
+  const BUILD = 'r58 · 13:04';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
