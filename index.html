@@ -512,6 +512,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       state: 'idle', t: 0, animT: 0, walkPhase: 0,
       atk: null, chain: 0, bufPunch: 0, bufHeavy: 0,
       blockHold: false, blockT: 0, parry: 0, guardDelay: 0, hurtLen: 0.3,
+      weaponT: 0,
       energy: 40, maxEnergy: 100, chargeReady: false, chargeFlash: 0,
       iframes: 0, flash: 0, hurtT: 0,
       dmgMul: 1, spdMul: 1, energyMul: 1, parryBonus: 0, chainBonus: 0,
@@ -827,6 +828,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     for (const e of this.enemies) { if (e.shieldDown > 0) e.shieldDown = Math.max(0, e.shieldDown - dt); if (e.blockT > 0) e.blockT = Math.max(0, e.blockT - dt); }
     const p = this.player;
     if (p && p.flash > 0) { p.flash -= dt; if (p.flash < 0) p.flash = 0; }
+    if (p && p.weaponT > 0) {
+      p.weaponT = Math.max(0, p.weaponT - dt);
+      if (p.weaponT === 0) this.addText(p.x, feetY(p.z) - 150, 'خلصت', '#c9c2b0', 13);
+    }
   };
 
   Engine.prototype.killEnemy = function (e) {
@@ -843,8 +848,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     if (this.rng() < 0.28) this.dropPickup(e.x, e.z);
   };
 
-  Engine.prototype.dropPickup = function (x, z) {
-    const kind = this.rng() < 0.55 ? 'foul' : 'tameya';
+  Engine.prototype.dropPickup = function (x, z, kind) {
+    // an enemy drops food or tea; a broken crate can drop the shouma, the one thing in the street
+    // that changes what your hands can do
+    if (!kind) kind = this.rng() < 0.55 ? 'foul' : 'tameya';
     this.pickups.push({ x: clamp(x, ARENA_L + 10, ARENA_R - 10), z, kind, t: 0, life: 16 });
   };
 
@@ -1225,8 +1232,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       if (e.dead) continue;
       const dx = (e.x - p.x) * p.face;
       const dz = Math.abs(e.z - p.z);
-      if (dx > -16 && dx < spec.range + (e.def.low ? 8 : 0) && dz < spec.zt) {
-        this.hitEnemy(e, spec.dmg, { kb: spec.kb, knockdown: !!spec.knockdown, hs: spec.hs });
+      // a shouma in his hand is longer and heavier than his fist, and it is on a clock
+      const wReach = p.weaponT > 0 ? 16 : 0;
+      const wDmg = p.weaponT > 0 ? 1.5 : 1;
+      if (dx > -16 && dx < spec.range + wReach + (e.def.low ? 8 : 0) && dz < spec.zt) {
+        this.hitEnemy(e, spec.dmg * wDmg, { kb: spec.kb, knockdown: !!spec.knockdown, hs: spec.hs });
         any = true;
       }
     }
@@ -1240,7 +1250,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         this.addParticles(c.x, feetY(c.z) - 20, 12, '#c98b4b', 1.2, 2.8);
         this.hitstop = Math.max(this.hitstop, 0.06);
         Sfx.hit(0.5, 'heavy');
-        if (this.rng() < 0.75) this.dropPickup(c.x, c.z);
+        const drop = this.rng();
+        if (drop < 0.75) this.dropPickup(c.x, c.z, drop < 0.34 ? 'shouma' : null);
         any = true;
       }
     }
@@ -1502,6 +1513,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       k.t += dt; k.life -= dt;
       if (Math.abs(k.x - p.x) < 24 && Math.abs(k.z - p.z) < 0.2 && !p.dead) {
         if (k.kind === 'foul') { p.hp = Math.min(p.maxHp, p.hp + 18); this.addText(k.x, feetY(k.z) - 40, '+18 صحة', '#8ef0a4', 14); }
+        else if (k.kind === 'shouma') {
+          p.weaponT = 25;
+          this.addText(k.x, feetY(k.z) - 40, 'شومة!', '#ffd166', 16);
+        }
         else { p.energy = Math.min(p.maxEnergy, p.energy + 34); this.addText(k.x, feetY(k.z) - 40, '+34 طاقة', '#9ad4ff', 14); }
         k.life = 0; this.stats.pickups++; Sfx.coin();
       }
@@ -2074,6 +2089,21 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
      of steel held across his chest - because the whole fight with him is "hit it and nothing
      happens, so do something else". When the heavy knocks it aside it hangs down and away, which
      is the player's one-beat window. */
+  /* the shouma: a length of cane in the player's front hand while the pickup lasts. It is drawn
+     over the fist, angled forward, so a glance at the player tells you whether he is still armed. */
+  function drawShouma(ctx, f, t) {
+    const s = depthScale(f.z);
+    const sw = f.state === 'punch' ? Math.sin(clamp((f.t || 0) / 0.16, 0, 1) * Math.PI) * 0.7 : 0;
+    ctx.save();
+    ctx.translate(f.x + f.face * 13 * s, feetY(f.z) - (f.def && f.def.h ? f.def.h : 130) * 0.46 * s);
+    ctx.scale(s, s);
+    ctx.rotate(f.face * (0.55 - sw));
+    ctx.fillStyle = '#c99a55'; rr(ctx, -4, -20, 5.2, 42, 2.4); ctx.fill();
+    ctx.strokeStyle = '#5e3f1f'; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.fillStyle = '#8a5f2c'; rr(ctx, -4.4, -23, 6, 7, 2); ctx.fill();
+    ctx.restore();
+  }
+
   function drawTray(ctx, f, t) {
     const s = depthScale(f.z);
     const down = f.shieldDown > 0;
@@ -3466,9 +3496,20 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       const s = depthScale(k.z);
       ctx.save(); ctx.translate(k.x, y); ctx.scale(s, s);
       const gl = ctx.createRadialGradient(0, 0, 2, 0, 0, 22);
-      gl.addColorStop(0, k.kind === 'foul' ? 'rgba(255,200,90,0.5)' : 'rgba(120,220,255,0.45)');
+      gl.addColorStop(0, k.kind === 'foul' ? 'rgba(255,200,90,0.5)'
+        : (k.kind === 'shouma' ? 'rgba(255,235,150,0.55)' : 'rgba(120,220,255,0.45)'));
       gl.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(0, 0, 22, 0, TAU); ctx.fill();
+      if (k.kind === 'shouma') {
+        // a length of cane lying on the stones, angled so it reads as a stick and not a coin
+        ctx.save(); ctx.rotate(-0.42);
+        ctx.fillStyle = '#c99a55'; rr(ctx, -18, -2.6, 36, 5.2, 2.4); ctx.fill();
+        ctx.strokeStyle = '#5e3f1f'; ctx.lineWidth = 1.6; ctx.stroke();
+        ctx.fillStyle = '#8a5f2c'; rr(ctx, 12, -3.2, 7, 6.4, 2); ctx.fill();
+        ctx.restore();
+        ctx.restore();
+        continue;
+      }
       ctx.fillStyle = k.kind === 'foul' ? '#e8b04b' : '#5fb8d8';
       ctx.beginPath(); ctx.ellipse(0, 0, 11, 9, 0, 0, TAU); ctx.fill();
       ctx.strokeStyle = '#3a2418'; ctx.lineWidth = 2; ctx.stroke();
@@ -3526,7 +3567,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         txt(ctx, '!', f.x, y - (f.def.h || 98) - 26, { size: 20, weight: 900, color: k > 0.72 ? '#ff5555' : '#ffd166', outline: '#2a1010', ow: 3 });
       }
       if (f.kind === 'enemy' && f.type === 'dog') drawDog(ctx, f, t);
-      else { if (FM.tag) FM.tag('fighter', { type: f.type || 'player', z: f.z }); drawHuman(ctx, f, t); if (f.def && f.def.shield) drawTray(ctx, f, t); }
+      else {
+        if (FM.tag) FM.tag('fighter', { type: f.type || 'player', z: f.z });
+        drawHuman(ctx, f, t);
+        if (f.def && f.def.shield) drawTray(ctx, f, t);
+        if (f.kind === 'player' && f.weaponT > 0) drawShouma(ctx, f, t);
+      }
 
       // the moment the finisher becomes usable: the character himself lifts for a beat, here in
       // the middle of the screen where the player is already looking, instead of in a corner
@@ -4418,7 +4464,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r106 · 19:06';
+  const BUILD = 'r107 · 19:28';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
