@@ -1006,7 +1006,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     const p = this.player;
     e.state = 'wind'; e.t = 0; e.token = false;
     Sfx.tell();
-    e.atk = { spec: { wind: 0.85, act: 0.2, rec: 0.7, dmg: 20, range: 120 }, hit: false };
+    e.atk = { spec: { wind: 0.85, act: 0.2, rec: 0.7, dmg: 20, range: 120, slam: true }, hit: false };
     this.addText(e.x, feetY(e.z) - e.def.h - 20, 'قصف!', '#ff9f43', 18);
     this.shake = Math.max(this.shake, 4);
     Sfx.horn();
@@ -2376,6 +2376,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       if (k.life < 4) { /* blink out */ }
     }
 
+    // the boss slam: the ground shows the area the blow will cover, for the whole wind-up.
+    // a 120 px reach with a depth band cannot be judged from a "!" and a shout, so the player had
+    // to eat it or guess. the shape is the engine's own test, not an approximation of it.
+    this.drawSlamTell(g);
+
     // the player always stands on a warm marker so he never gets lost in a crowd
     if (!g.player.dead) {
       const pp = g.player, py = feetY(pp.z);
@@ -2540,6 +2545,39 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       txt(ctx, tx.txt, tx.x, tx.y, { size: tx.size, weight: 900, color: tx.color, outline: 'rgba(18,4,8,0.96)', ow: 5.2 });
     }
     ctx.globalAlpha = 1;
+  };
+
+  /* the slam's footprint. the engine hits when |dx| < range + 10 AND dx * face > -20 AND
+     |dz| < 0.22, so the area is not a circle round the boss: it reaches further forward than back.
+     drawing that shape is the whole point - a symmetric ring would teach the wrong dodge. */
+  Renderer.prototype.drawSlamTell = function (g) {
+    const ctx = this.ctx;
+    const out = [];
+    for (const e of g.enemies) {
+      if (e.dead || !e.atk || !e.atk.spec || !e.atk.spec.slam) continue;
+      if (e.state !== 'wind') continue;
+      const reach = e.atk.spec.range + 10;
+      const lo = e.face > 0 ? -20 : -reach, hi = e.face > 0 ? reach : 20;
+      const cx = e.x + (lo + hi) / 2, rx = (hi - lo) / 2;
+      const rz = 0.22, cy = feetY(e.z), ry = feetY(e.z + rz) - feetY(e.z);
+      const k = clamp(e.t / e.atk.spec.wind, 0, 1);
+      out.push({ x: cx, z: e.z, rx: rx, rz: rz, k: k, lo: lo, hi: hi });
+      ctx.save();
+      // the shape is fixed from the first frame - it never grows into the truth; only the
+      // weight of the paint rises as the blow gets closer, so the clock reads without the area lying
+      ctx.globalAlpha = 0.18 + 0.32 * k;
+      ctx.fillStyle = '#ff5c3d';
+      ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, TAU); ctx.fill();
+      ctx.globalAlpha = 0.55 + 0.35 * k;
+      ctx.strokeStyle = k > 0.75 ? '#ffe9a8' : '#ffb04a';
+      ctx.lineWidth = 1.8 + 2.6 * k;
+      ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, TAU); ctx.stroke();
+      ctx.globalAlpha = 0.25 + 0.5 * k;
+      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.ellipse(cx, cy, rx * 0.45, ry * 0.45, 0, 0, TAU); ctx.stroke();
+      ctx.restore();
+    }
+    this.telegraphs = out;
   };
 
   /* ---------------- hud ---------------- */
@@ -3012,7 +3050,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r37 · 06:57';
+  const BUILD = 'r38 · 07:27';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
