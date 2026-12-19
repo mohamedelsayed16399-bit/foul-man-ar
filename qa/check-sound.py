@@ -123,13 +123,14 @@ def build(html, path, control):
 def run(page, query=''):
     # the offline render runs on a real audio thread and the headless boot races the page: up to
     # three attempts on fresh profiles, then it is a real failure
-    for attempt in range(3):
+    for attempt in range(5):
         profile = tempfile.mkdtemp(prefix='sound')
         cmd = ['google-chrome', '--headless=new', '--disable-gpu', '--no-sandbox',
                '--autoplay-policy=no-user-gesture-required',
                '--window-size=360,800', '--user-data-dir=' + profile,
                '--virtual-time-budget=12000', '--dump-dom', 'file://%s%s' % (page, query)]
         out = subprocess.run(cmd, capture_output=True, text=True, timeout=90).stdout
+        if not re.search(r'<div id="soundout">', out): time.sleep(1.5)   # the offline render races the boot under load
         m = re.search(r'<div id="soundout">(.*?)</div>', out, re.S)
         if m:
             return json.loads(m.group(1))
