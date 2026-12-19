@@ -1212,14 +1212,90 @@
 
     ctx.fillStyle = '#5d443a'; ctx.fillRect(0, 402, W, 7);
     ctx.fillStyle = 'rgba(255,190,130,0.16)'; ctx.fillRect(0, 402, W, 2);
-    ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.lineWidth = 1.5;
-    for (let i = 0; i < 6; i++) {
-      const y = 430 + i * 62;
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y - 4); ctx.stroke();
+    // paving, in perspective: rows get further apart as they come at the camera, the side joints
+    // converge on the vanishing point at x=180, and every slab is toned on its own so the road is
+    // never one flat brown. Each joint is a dark line with a lit lip on its upper side - the light
+    // is from the top-left here too, so a seam in the road reads like a seam in the wall.
+    const PAVE_ROWS = 13, PAVE_TOP = 412;
+    const PAVE_Y = [];
+    for (let i = 0; i <= PAVE_ROWS; i++) PAVE_Y.push(PAVE_TOP + Math.pow(i / PAVE_ROWS, 1.85) * (H - PAVE_TOP));
+    const paveColAt = function (x0, y) {
+      const u = (y - PAVE_TOP) / (H - PAVE_TOP);
+      return 180 + (x0 - 180) * (1 + 1.45 * u);
+    };
+    const PAVE_COLS = [-140, -30, 88, 205, 320, 432, 560];
+    for (let i = 0; i < PAVE_ROWS; i++) {
+      const y0 = PAVE_Y[i], y1 = PAVE_Y[i + 1], t = i / PAVE_ROWS;
+      for (let j = 0; j < PAVE_COLS.length - 1; j++) {
+        const n = hash01(i * 17 + j * 5, 71);
+        const a = (0.035 + n * 0.075) * (0.55 + t * 0.8);
+        ctx.fillStyle = n > 0.52
+          ? 'rgba(198,163,128,' + a.toFixed(3) + ')'
+          : 'rgba(12,7,10,' + a.toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.moveTo(paveColAt(PAVE_COLS[j], y0), y0);
+        ctx.lineTo(paveColAt(PAVE_COLS[j + 1], y0), y0);
+        ctx.lineTo(paveColAt(PAVE_COLS[j + 1], y1), y1);
+        ctx.lineTo(paveColAt(PAVE_COLS[j], y1), y1);
+        ctx.closePath(); ctx.fill();
+      }
     }
-    for (let i = 0; i < 5; i++) {
-      const x = 30 + i * 82;
-      ctx.beginPath(); ctx.moveTo(x, 410); ctx.lineTo(x + (x - 180) * 0.35, H); ctx.stroke();
+    for (let i = 1; i < PAVE_ROWS; i++) {
+      const y = PAVE_Y[i], t = i / PAVE_ROWS;
+      const gap = 1.1 + t * 2.4;
+      ctx.strokeStyle = 'rgba(0,0,0,' + (0.24 + t * 0.16).toFixed(3) + ')';
+      ctx.lineWidth = gap;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y - 2.5 * t); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,226,190,' + (0.09 + t * 0.05).toFixed(3) + ')';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, y - gap); ctx.lineTo(W, y - 2.5 * t - gap); ctx.stroke();
+    }
+    for (let j = 0; j < PAVE_COLS.length; j++) {
+      ctx.strokeStyle = 'rgba(0,0,0,0.20)'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(paveColAt(PAVE_COLS[j], PAVE_TOP), PAVE_TOP); ctx.lineTo(paveColAt(PAVE_COLS[j], H), H); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,226,190,0.06)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(paveColAt(PAVE_COLS[j], PAVE_TOP) - 1.5, PAVE_TOP); ctx.lineTo(paveColAt(PAVE_COLS[j], H) - 1.5, H); ctx.stroke();
+    }
+    // cracks: the near slabs have taken the weight of the street
+    for (let c = 0; c < 3; c++) {
+      let px = 24 + hash01(c, 91) * (W - 48), py = 516 + hash01(c, 92) * (H - 552);
+      const pts = [[px, py]];
+      const segs = 5 + Math.floor(hash01(c, 93) * 3);
+      for (let k = 0; k < segs; k++) {
+        px += (hash01(c * 7 + k, 94) - 0.42) * 24;
+        py += 7 + hash01(c * 7 + k, 95) * 15;
+        pts.push([px, py]);
+      }
+      ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k][0], pts[k][1]);
+      ctx.strokeStyle = 'rgba(8,4,6,0.40)'; ctx.lineWidth = 1.7; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(pts[0][0] - 1, pts[0][1] - 1.3);
+      for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k][0] - 1, pts[k][1] - 1.3);
+      ctx.strokeStyle = 'rgba(255,226,190,0.13)'; ctx.lineWidth = 1; ctx.stroke();
+    }
+    // one slab that has been broken and not replaced
+    ctx.beginPath();
+    ctx.moveTo(96, 560); ctx.lineTo(150, 552); ctx.lineTo(163, 604); ctx.lineTo(120, 620); ctx.lineTo(88, 596);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(16,10,12,0.20)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,226,190,0.14)'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(96, 560); ctx.lineTo(88, 596); ctx.stroke();
+    ctx.strokeStyle = 'rgba(0,0,0,0.30)'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(150, 552); ctx.lineTo(163, 604); ctx.stroke();
+    // the kerb stands proud of the road, so it throws a shadow across it: a soft band that leans
+    // away from the light instead of a line under the edge
+    const kerbShade = ctx.createLinearGradient(0, 404, 0, 452);
+    kerbShade.addColorStop(0, 'rgba(0,0,0,0.42)');
+    kerbShade.addColorStop(0.45, 'rgba(0,0,0,0.16)');
+    kerbShade.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = kerbShade; ctx.fillRect(0, 404, W, 48);
+    // and the crates on the kerb: each one darkens the road on its own side
+    for (const b of [[300, 40, 22], [268, 26, 16], [336, 30, 14]]) {
+      const cg = ctx.createRadialGradient(b[0] + b[1] * 0.3, 410, 2, b[0] + b[1] * 0.3, 410, b[1]);
+      cg.addColorStop(0, 'rgba(0,0,0,0.34)');
+      cg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = cg;
+      ctx.beginPath(); ctx.ellipse(b[0] + b[1] * 0.3, 412, b[1], b[2], 0, 0, TAU); ctx.fill();
     }
     const pool = ctx.createRadialGradient(300, 430, 10, 300, 430, 160);
     pool.addColorStop(0, 'rgba(255,190,120,0.22)');
@@ -1292,11 +1368,38 @@
 
     function crate(x, y, s, rot) {
       ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0); ctx.scale(s, s);
-      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(14, 30, 18, 5, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#a9793f'; rr(ctx, 0, 0, 28, 30, 2); ctx.fill();
-      ctx.strokeStyle = '#5e3f1f'; ctx.lineWidth = 2; ctx.stroke();
-      ctx.strokeStyle = '#7d5528'; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(0, 10); ctx.lineTo(28, 10); ctx.moveTo(0, 20); ctx.lineTo(28, 20); ctx.stroke();
+      // it sits on the kerb, so it presses a shadow into it
+      ctx.fillStyle = 'rgba(0,0,0,0.30)';
+      ctx.beginPath(); ctx.ellipse(15, 31, 20, 5.5, 0, 0, TAU); ctx.fill();
+      // the shaded side, turned away from the light
+      ctx.fillStyle = '#7b5527';
+      ctx.beginPath(); ctx.moveTo(28, 0); ctx.lineTo(35, -4.5); ctx.lineTo(35, 24); ctx.lineTo(28, 30); ctx.closePath(); ctx.fill();
+      // the face the light lands on
+      const cf = ctx.createLinearGradient(0, 0, 26, 30);
+      cf.addColorStop(0, '#c58f50');
+      cf.addColorStop(1, '#996b35');
+      ctx.fillStyle = cf; rr(ctx, 0, 0, 28, 30, 2); ctx.fill();
+      // the lid, catching the top-left
+      ctx.fillStyle = '#d9a765';
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(7, -4.5); ctx.lineTo(35, -4.5); ctx.lineTo(28, 0); ctx.closePath(); ctx.fill();
+      // planks
+      ctx.strokeStyle = 'rgba(70,44,18,0.85)'; ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.moveTo(0, 10.5); ctx.lineTo(28, 10.5); ctx.moveTo(0, 20.5); ctx.lineTo(28, 20.5); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,226,180,0.14)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, 9); ctx.lineTo(28, 9); ctx.moveTo(0, 19); ctx.lineTo(28, 19); ctx.stroke();
+      // edges: dark where the face turns away, lit along the top rail
+      ctx.strokeStyle = 'rgba(52,30,10,0.9)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 30); ctx.lineTo(28, 30); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,226,180,0.22)'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(28, 0); ctx.stroke();
+      // a crate in a street this loud has been stencilled by somebody
+      ctx.save();
+      ctx.translate(14, 15.5); ctx.rotate(-0.05);
+      ctx.fillStyle = 'rgba(44,28,12,0.55)';
+      ctx.font = '700 8px Cairo, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('فول', 0, 0);
+      ctx.restore();
       ctx.restore();
     }
     crate(130, 372, 1.0, -0.05);
@@ -1334,17 +1437,56 @@
     ctx.fillStyle = fg; ctx.fillRect(0, 600, W, H - 600);
 
     /* ---- near pavement below the stage (frames the touch controls) ---- */
-    ctx.fillStyle = '#241a1d'; ctx.fillRect(0, 606, W, H - 606);
+    ctx.fillStyle = '#2a1e21'; ctx.fillRect(0, 606, W, H - 606);
+    // the near walk is the same stone as the road, seen closer: bigger slabs, toned one by one,
+    // so the strip under the stage is paving and not a flat brown band
+    (function nearSlabs() {
+      const NW = 606, nrows = [0, 18, 42, 72, 108, 150, H - NW];
+      const ncols = [-140, -30, 96, 214, 330, 448];
+      const nx = function (x, y) { const u = (y - NW) / (H - NW); return 180 + (x - 180) * (1 + 0.95 * u); };
+      for (let i = 0; i < nrows.length - 1; i++) {
+        const a0 = NW + nrows[i], a1 = NW + nrows[i + 1];
+        for (let j = 0; j < ncols.length - 1; j++) {
+          const n = hash01(i * 11 + j * 3, 77);
+          const al = (0.07 + n * 0.12) * (0.7 + i * 0.10);
+          ctx.fillStyle = n > 0.5
+            ? 'rgba(214,178,142,' + al.toFixed(3) + ')'
+            : 'rgba(10,6,9,' + al.toFixed(3) + ')';
+          ctx.beginPath();
+          ctx.moveTo(nx(ncols[j], a0), a0); ctx.lineTo(nx(ncols[j + 1], a0), a0);
+          ctx.lineTo(nx(ncols[j + 1], a1), a1); ctx.lineTo(nx(ncols[j], a1), a1);
+          ctx.closePath(); ctx.fill();
+        }
+      }
+      for (let i = 1; i < nrows.length - 1; i++) {
+        const y = NW + nrows[i];
+        ctx.strokeStyle = 'rgba(0,0,0,0.34)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y - 2.5); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,214,176,0.17)'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(0, y - 2); ctx.lineTo(W, y - 4.5); ctx.stroke();
+      }
+      for (let j = 1; j < ncols.length - 1; j++) {
+        ctx.strokeStyle = 'rgba(0,0,0,0.26)'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(nx(ncols[j], NW), NW); ctx.lineTo(nx(ncols[j], H), H); ctx.stroke();
+      }
+      // the light reaches the near walk too, so the stone is not the same value all the way down
+      const nearDust = ctx.createLinearGradient(0, NW, 0, H);
+      nearDust.addColorStop(0, 'rgba(214,186,150,0.10)');
+      nearDust.addColorStop(0.6, 'rgba(214,186,150,0.04)');
+      nearDust.addColorStop(1, 'rgba(214,186,150,0.02)');
+      ctx.fillStyle = nearDust; ctx.fillRect(0, NW, W, H - NW);
+      // one slab cracked across, and the grit that collects in the break
+      ctx.strokeStyle = 'rgba(8,4,6,0.44)'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(252, 690); ctx.lineTo(266, 704); ctx.lineTo(258, 720); ctx.lineTo(272, 738); ctx.lineTo(268, 760); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,214,176,0.12)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(251, 689); ctx.lineTo(265, 703); ctx.lineTo(257, 719); ctx.stroke();
+    })();
     const kerb = ctx.createLinearGradient(0, 606, 0, 640);
     kerb.addColorStop(0, 'rgba(120,88,66,0.9)');
     kerb.addColorStop(1, 'rgba(60,44,40,0.0)');
     ctx.fillStyle = kerb; ctx.fillRect(0, 606, W, 34);
     ctx.fillStyle = 'rgba(255,205,150,0.22)'; ctx.fillRect(0, 606, W, 2.5);
-    ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1.6;
-    for (let i = 0; i < 4; i++) {
-      const y = 640 + i * 42;
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y - 3); ctx.stroke();
-    }
+    ctx.fillStyle = 'rgba(0,0,0,0.30)'; ctx.fillRect(0, 608.5, W, 3);
     // litter + small stones
     const litter = [[24, 660, 6], [58, 690, 4], [120, 712, 5], [190, 690, 3.5], [232, 660, 5], [300, 676, 4], [334, 700, 6], [150, 660, 3], [270, 724, 4]];
     for (const L of litter) {
