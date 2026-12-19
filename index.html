@@ -349,6 +349,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.wavePhase = 'idle';
     this.upgradeChoices = [];
     this.upgradePicked = null;
+    this.upgradeCounts = {};
     this.banner = null;
     this.bannerT = 0;
     this.stats = {
@@ -493,7 +494,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
 
   Engine.prototype.chooseUpgrade = function (i) {
     const u = this.upgradeChoices[i];
-    if (u) { u.apply(this.player); this.upgradePicked = u.name; }
+    if (u) {
+      u.apply(this.player); this.upgradePicked = u.name;
+      // how many times each upgrade has been taken, so the card can say so: five waves in,
+      // nobody remembers whether the +15% damage was already taken
+      this.upgradeCounts[u.id] = (this.upgradeCounts[u.id] || 0) + 1;
+    }
     this.state = 'play';
     this.player.hp = Math.min(this.player.maxHp, this.player.hp + 30);
     this.nextWave();
@@ -3203,6 +3209,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       txt(ctx, '+', 60, y + 44, { size: 24, weight: 900, color: '#ffd166' });
       txt(ctx, c.name, 306, y + 34, { size: 18, weight: 900, color: '#fff3d6', align: 'right' });
       txt(ctx, c.desc, 306, y + 62, { size: 12, weight: 400, color: 'rgba(255,230,200,0.8)', align: 'right' });
+      const owned = (g.upgradeCounts && g.upgradeCounts[c.id]) || 0;
+      if (owned > 0) {
+        // under the plus: how many of this one you already carry, so the pick is a plan, not a guess
+        txt(ctx, 'عندك ' + owned, 60, y + 82, { size: 10.5, weight: 900, color: '#8ef0a4' });
+        if (FM.tag) FM.tag('upgrade-owned', { id: c.id, n: owned, y: y + 82 });
+      }
       ctx.restore();
       y += 104;
     }
@@ -3378,7 +3390,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r56 · 12:52';
+  const BUILD = 'r57 · 12:59';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
