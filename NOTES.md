@@ -72,6 +72,7 @@ Every check has a positive control that must fail when the fix is removed:
 | `check-offline.py`   | no external reference in the shipped file, and it boots with no network | `--control` |
 | `check-soak.js`      | 30 minutes of endless: every pool stays bounded                    | `--leak`       |
 | `check-stall.js`     | no single wave outlives 120 s of game time                         | `--stall`      |
+| `check-mix.py`       | the punch rises at least 6 dB over the music it lands in           | `--control`    |
 | `check-opening.js` | the first 30 s: first enemy, first punch, first hit, first KO, dead air | the old 1.1 s / 0.35 s pacing runs automatically and must fail |
 | `check-perf.py`    | a frame at 360x800 dpr 2 draws inside the 16.7 ms budget                | the same draw at 4x the pixels must cost at least twice as much |
 
@@ -184,6 +185,25 @@ it printed is not the number of something else.** The logo measured 1.27:1 becau
 its rim; the combo pill measured 2.2:1 because the ring sampled the street outside the plate; the
 mid-rung gate read luck because a 40% floor sat on a 38% truth. Each one reported a defect that was
 not there, and each would have sent the next person to fix the wrong file.
+
+## The punch has to be heard over the pulse (r92)
+
+Every voice measured fine on its own; that is not the question. A heavy hit sat **5.11 dB over the
+darbuka** in its own window, and on a phone speaker that is a punch you hear *about*. The music bus
+now ducks to 45% for 200 ms on every impact (`Sfx.duck()`), the hit's own level untouched: **9.23 dB**.
+`check-mix.py` renders the punch alone and the bed with the game's own duck applied, and compares the
+two. The control is the same hit at a whisper, which lands at 4.15 dB and fails.
+
+Two instrument lessons came out of building it. **Measuring the difference of two renders measures
+what changed between them, not the thing you asked about** - the first version subtracted the bed
+from the mix, and that difference contains the missing bed as much as the punch. And **the duck did
+not run at all in the harness** because it was gated on `music.on`: the giveaway was that the number
+moved from 5.11 to 5.15, which is no change at all. A number that agrees with your expectation is the
+one you stop checking.
+
+The phase proof also grew up: `check-music-phase.js` now runs **130 bars (five minutes)** - 1559 gaps,
+all on the 288.462 ms grid, worst bar error 0.000 ms - where the old four-bar run was four bars only
+because the harness loop stopped at 5000 iterations. The tool was measuring its own ceiling.
 
 ## A fight that cannot end (r91)
 
