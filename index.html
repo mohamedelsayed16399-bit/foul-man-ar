@@ -83,6 +83,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
 
   const ENEMY = {
     thug:   { hp: 40,  dmg: 7,  spd: 60,  spz: 0.44, range: 46, wind: 0.40, act: 0.10, rec: 0.52, h: 126,  sc: 100,  kbr: 1.0,  mass: 1.0 },
+    saes:   { hp: 46,  dmg: 8,  spd: 92,  spz: 0.55, range: 44, wind: 0.46, act: 0.10, rec: 0.46, h: 128,  sc: 180,  kbr: 0.9,  mass: 1.0, lunge: true },
     brute:  { hp: 110, dmg: 11, spd: 44,  spz: 0.30, range: 52, wind: 0.74, act: 0.12, rec: 0.70, h: 148, sc: 220,  kbr: 0.42, mass: 2.2 },
     thrower:{ hp: 34,  dmg: 6,  spd: 54,  spz: 0.40, range: 230, wind: 0.52, act: 0.06, rec: 0.95, h: 124,  sc: 150,  kbr: 1.1,  mass: 0.9, ranged: true },
     dog:    { hp: 24,  dmg: 5,  spd: 132, spz: 0.74, range: 36, wind: 0.30, act: 0.09, rec: 0.62, h: 66,  sc: 120,  kbr: 1.3,  mass: 0.55, low: true },
@@ -94,7 +95,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ['thug', 'thug', 'thrower', 'thug', 'thug'],
     ['thug', 'dog', 'brute', 'thug', 'dog', 'thug'],
     ['thug', 'thrower', 'brute', 'dog', 'thug', 'brute', 'thrower'],
-    ['boss', 'thug', 'thug']
+    ['saes', 'saes', 'thug', 'dog', 'saes', 'thrower'],
+    ['boss', 'saes', 'brute', 'thrower']
   ];
 
   const UPGRADES = [
@@ -772,6 +774,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         case 'wind': {
           e.t += dt;
           e.face = sign(dxp) || e.face;
+          if (e.def.lunge) {
+            const lk = clamp(e.t / e.atk.spec.wind, 0, 1);
+            e.x += e.face * 200 * lk * dt;
+            e.x = clamp(e.x, ARENA_L + 12, ARENA_R - 12);
+            e.walkPhase += dt * 10;
+          }
           if (e.t >= e.atk.spec.wind) { e.state = 'act'; e.t = 0; }
           break;
         }
@@ -950,7 +958,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       this.waveTimer += dt;
       if (this.waveTimer > 1.1) {
         this.wavePhase = 'idle';
-        if (this.wave >= 5 && !this.endless) { this.state = 'victory'; this.best = Math.max(this.best, this.score); return; }
+        if (this.wave >= WAVES.length && !this.endless) { this.state = 'victory'; this.best = Math.max(this.best, this.score); return; }
         this.offerUpgrades();
       }
     }
@@ -1051,7 +1059,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   const PAL = {
     player: { skin: '#c98b5e', skin2: '#a76f45', shirt: '#f6f1e6', shirt2: '#d8d0bd', pants: '#3a4a66', pants2: '#2b3750', shoe: '#efefe9', accent: '#d33a3a', hair: '#3a2820', dark: '#1a1113' },
     thug: { skin: '#b57b4f', skin2: '#8e5c37', shirt: '#a03844', shirt2: '#7a2733', pants: '#38425c', pants2: '#28303f', shoe: '#4a4a4a', accent: '#e8c27a', hair: '#2c2019', dark: '#160f10' },
-    brute: { skin: '#c08a5a', skin2: '#96673d', shirt: '#5d3f7a', shirt2: '#452c5c', pants: '#6d5540', pants2: '#54402e', shoe: '#332a24', accent: '#c9a227', hair: '#141010', dark: '#150f12' },
+    brute: { skin: '#c08a5a', skin2: '#96673d', shirt: '#5d3f7a', shirt2: '#452c5c', pants: '#4b3162', pants2: '#392449', shoe: '#332a24', accent: '#c9a227', hair: '#141010', dark: '#150f12' },
+    saes:  { skin: '#a8763f', skin2: '#84552a', shirt: '#2e6fa8', shirt2: '#1f527f', pants: '#33323c', pants2: '#24232b', shoe: '#c9c3b4', accent: '#e8e2d2', hair: '#1b1512', dark: '#131013' },
     thrower: { skin: '#a97449', skin2: '#845430', shirt: '#2f6b52', shirt2: '#23503d', pants: '#3b3b46', pants2: '#2a2a33', shoe: '#d8d3c6', accent: '#f2b544', hair: '#1a1410', dark: '#141013' },
     boss: { skin: '#bb7f4e', skin2: '#925c33', shirt: '#a3242f', shirt2: '#7c1721', pants: '#3c3446', pants2: '#2b2533', shoe: '#242430', accent: '#f5c542', hair: '#12100f', dark: '#140e10' }
   };
@@ -1167,9 +1176,17 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     const x1 = x0 + Math.sin(a1) * l1, y1 = y0 + Math.cos(a1) * l1;
     const x2 = x1 + Math.sin(a2) * l2, y2 = y1 + Math.cos(a2) * l2;
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2);
-    ctx.strokeStyle = dark; ctx.lineWidth = Math.max(w1, w2) + 2.6; ctx.stroke();
-    ctx.strokeStyle = col; ctx.lineWidth = w1; ctx.stroke();
+    // outline each segment at its own width, so a thin shin never looks swollen
+    ctx.strokeStyle = dark;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineWidth = w1 + 2.6; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineWidth = w2 + 2.6; ctx.stroke();
+    // the limb itself
+    ctx.strokeStyle = col;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineWidth = w1; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineWidth = w2; ctx.stroke();
+    // knee / elbow joint so the two segments read as one limb
+    ctx.beginPath(); ctx.arc(x1, y1, w2 * 0.64, 0, TAU);
+    ctx.fillStyle = col; ctx.fill();
     return { x1: x1, y1: y1, x2: x2, y2: y2 };
   }
   function taper(ctx, x0, y0, x1, y1, x2, y2, w1, w2, col) {
@@ -1300,6 +1317,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       }
     }
 
+    /* shoulder socket: the back arm grows out of the shirt instead of floating */
+    const capR = (type === 'brute' || type === 'boss') ? 5.2 : 4.4;
+    ctx.beginPath(); ctx.arc(shX - 5.4, shY + 4.4, capR, 0, TAU);
+    ctx.fillStyle = C(pal.shirt2); ctx.fill();
+
     if ((type === 'brute' || type === 'boss') && !down) {
       ctx.beginPath();
       ctx.moveTo(-HW + 1, hipY - 2);
@@ -1343,6 +1365,14 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     const fl = poly2(ctx, 2.5, hipY, pose.lF[0], 20, 12 * bulk, pose.lF[1], 18, 9 * bulk, C(pal.pants), pal.dark);
     drawShoe(ctx, fl.x2, fl.y2, pose.lF[1], C(pal.shoe), pal.dark, false);
 
+    /* waistband: covers where the thighs meet the body */
+    if (!isPlayer) {
+      ctx.beginPath();
+      rr(ctx, -HW - 0.5, hipY - 2.5, (HW + 0.5) * 2, 8.5, 3.6);
+      ctx.fillStyle = C(pal.pants); ctx.fill();
+      ctx.strokeStyle = pal.dark; ctx.lineWidth = 2.2; ctx.stroke();
+    }
+
     /* front arm: sleeve over the upper half, skin below */
     const shx = shX + 4, shy = shY + 4;
     const ex = shx + Math.sin(pose.aF[0]) * 13, ey = shy + Math.cos(pose.aF[0]) * 13;
@@ -1359,6 +1389,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       ctx.strokeStyle = 'rgba(0,0,0,0.16)'; ctx.lineWidth = 1.4;
       ctx.beginPath(); ctx.arc(sx, sy, 4.4, 0, TAU); ctx.stroke();
     }
+    ctx.beginPath(); ctx.arc(shx, shy, capR + 0.3, 0, TAU);
+    ctx.fillStyle = C(pal.shirt); ctx.fill();
     drawFist(ctx, hx, hy, pose.aF[1], C(pal.skin), pal.dark);
 
     /* head */
@@ -1400,18 +1432,19 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         ctx.closePath();
         ctx.fillStyle = pal.hair; ctx.fill();
       }
-      if (isPlayer) {
-        ctx.fillStyle = pal.accent;
+      if (isPlayer || type === 'saes') {
+        ctx.fillStyle = type === 'saes' ? '#efe9da' : pal.accent;
         ctx.beginPath();
-        ctx.moveTo(-11.2, -6.2);
-        ctx.quadraticCurveTo(0, -10.6, 11.4, -5.8);
-        ctx.lineTo(11.2, -2.6);
-        ctx.quadraticCurveTo(0, -7.2, -11.2, -3.0);
+        ctx.moveTo(-11.6, -8.0);
+        ctx.quadraticCurveTo(0, -12.6, 11.8, -7.6);
+        ctx.lineTo(11.6, -4.6);
+        ctx.quadraticCurveTo(0, -8.8, -11.6, -4.8);
         ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = pal.dark; ctx.lineWidth = 1.1; ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(-11, -4.4);
-        ctx.quadraticCurveTo(-15.4, -2.4, -14.6, 2.6);
-        ctx.strokeStyle = pal.accent; ctx.lineWidth = 2.8; ctx.lineCap = 'round'; ctx.stroke();
+        ctx.strokeStyle = pal.dark; ctx.lineWidth = 1.2; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-11.2, -6.0);
+        ctx.quadraticCurveTo(-15.6, -4.0, -14.8, 1.4);
+        ctx.strokeStyle = type === 'saes' ? '#efe9da' : pal.accent;
+        ctx.lineWidth = 2.8; ctx.lineCap = 'round'; ctx.stroke();
       }
       if (type === 'thug' || type === 'thrower') {
         ctx.fillStyle = '#1b1b22';
@@ -1430,13 +1463,16 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         ctx.lineTo(11, -3); ctx.quadraticCurveTo(0, -7.2, -11, -3.2); ctx.closePath(); ctx.fill();
       }
       // eyes
-      ctx.beginPath(); ctx.ellipse(5.4, -1, 2.1, 2.4, 0, 0, TAU);
+      ctx.beginPath(); ctx.ellipse(5.6, 0.1, 2.5, 2.9, 0, 0, TAU);
       ctx.fillStyle = '#fdf7ee'; ctx.fill();
-      ctx.beginPath(); ctx.arc(6.1, -0.9, 1.15, 0, TAU);
+      ctx.strokeStyle = 'rgba(30,16,12,0.55)'; ctx.lineWidth = 0.9; ctx.stroke();
+      ctx.beginPath(); ctx.arc(6.4, 0.2, 1.35, 0, TAU);
       ctx.fillStyle = '#20140f'; ctx.fill();
+      ctx.beginPath(); ctx.arc(6.9, -0.5, 0.5, 0, TAU);
+      ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fill();
       // brow
-      ctx.strokeStyle = pal.hair; ctx.lineWidth = 2; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(2.4, -5); ctx.lineTo(8.6, -4.4); ctx.stroke();
+      ctx.strokeStyle = pal.hair; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(2.4, -4.2); ctx.lineTo(8.8, -3.6); ctx.stroke();
       // nose
       ctx.fillStyle = pal.skin2;
       ctx.beginPath(); ctx.moveTo(10.4, 0.6); ctx.lineTo(12.8, 2.8); ctx.lineTo(9.8, 3.2); ctx.closePath(); ctx.fill();
