@@ -52,6 +52,18 @@ ok((R.trayHintDraws || []).length === 1, 'the hint was not drawn');
 const firstLine = (R.trayHintDraws || [])[0];
 ok(!!firstLine && String(firstLine.text).indexOf('التقيلة') >= 0, 'the drawn line does not name the heavy: ' + JSON.stringify(firstLine && firstLine.text));
 
+/* 1b. the strip must not run into the pause button: measured in canvas pixels at 360 wide, not
+       eyeballed. the pause circle is drawn at its centre plus its radius plus half its stroke. */
+const pauseLeft = FM.UI.pause.x - FM.UI.pause.r - 0.8;
+const strip = (R.trayHintDraws || [])[0];
+ok(!!strip, 'the hint strip was not recorded');
+if (strip) {
+  const gap = pauseLeft - strip.x1;
+  ok(gap >= 6, 'the hint strip ends ' + gap.toFixed(1) + ' px from the pause button (want >= 6)');
+  ok(strip.x1 <= 360 && strip.x0 >= 0, 'the hint strip runs off the 360 px screen: ' + strip.x0 + '..' + strip.x1);
+  console.log('layout: strip ' + strip.x0 + '..' + strip.x1 + ', pause left edge ' + pauseLeft.toFixed(1) + ', gap ' + gap.toFixed(1) + ' px');
+}
+
 /* 2. the second block does not raise it again, and the clock runs it out */
 const shown = g.hintTray;
 for (let i = 0; i < 240; i++) g.step(1 / 60);          // four seconds
