@@ -2167,12 +2167,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.strokeStyle = 'rgba(242,193,78,0.45)'; ctx.lineWidth = 1.6; ctx.stroke();
 
     // avatar
-    drawPortrait(ctx, 40, 48, 23, 'player');
+    drawPortrait(ctx, 37, 48, 19, 'player');
     ctx.strokeStyle = 'rgba(242,193,78,0.8)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(40, 48, 24, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.arc(37, 48, 20.5, 0, TAU); ctx.stroke();
 
     // hp
-    const hpW = 168, hpX = 72, hpY = 26;
+    const hpW = 162, hpX = 78, hpY = 26;
     ctx.fillStyle = 'rgba(0,0,0,0.6)'; rr(ctx, hpX, hpY, hpW, 16, 8); ctx.fill();
     const hpk = clamp(p.hp / p.maxHp, 0, 1);
     const hg = ctx.createLinearGradient(hpX, 0, hpX + hpW, 0);
