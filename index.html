@@ -2143,6 +2143,69 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   FM.downShift = downShift; FM.downDir = downDir;
   FM.DOWN_HALF = DOWN_HALF; FM.DOWN_REACH = DOWN_REACH; FM.DOWN_ANGLE = DOWN_ANGLE;
 
+  /* A body on the ground, drawn as one shape.
+     The standing figure is built from parts placed next to each other - that is right when it is
+     upright, because the parts move. Flat on the street the parts separate: a head here, a shoe
+     there, and the torso between them does not read at 360 px. So the fallen body is drawn as a
+     single silhouette - feet, legs, hips, torso and head in one path - filled in the fighter's own
+     colours and outlined once, around the whole union. The head is drawn smaller than the standing
+     head for the same reason: seen lying on the ground, a head is not the width of a torso. */
+  function drawFallen(ctx, f, pal, C) {
+    const face = f.face || 1;
+    const HEAD_R = 8.5, TORSO_TOP = -44, HIPS = -22, FEET = 0;
+    ctx.save();
+    ctx.scale(face, 1);
+    // one silhouette: the outline goes round the union, so no seam can open between the parts
+    const path = () => {
+      ctx.beginPath();
+      ctx.moveTo(-7, FEET);
+      ctx.lineTo(-8.5, HIPS + 4);
+      ctx.lineTo(-9, TORSO_TOP + 2);
+      ctx.arc(0, TORSO_TOP - 4, HEAD_R, Math.PI * 0.86, Math.PI * 0.14, true);
+      ctx.lineTo(9, TORSO_TOP + 2);
+      ctx.lineTo(8.5, HIPS + 4);
+      ctx.lineTo(7, FEET);
+      ctx.closePath();
+    };
+    path();
+    ctx.fillStyle = pal.pants2; ctx.fill();            // the legs, under everything
+    // the torso, filled inside the same outline
+    ctx.save();
+    path(); ctx.clip();
+    ctx.fillStyle = pal.shirt;
+    ctx.fillRect(-10, TORSO_TOP, 20, HIPS - TORSO_TOP);
+    ctx.fillStyle = pal.shirt2;
+    ctx.fillRect(-10, TORSO_TOP + 6, 20, 3);
+    // shoes at the near end
+    ctx.fillStyle = pal.shoe;
+    ctx.fillRect(-9, FEET - 5, 18, 5.5);
+    // a resting arm, on the side away from the camera
+    ctx.fillStyle = pal.skin2;
+    ctx.beginPath(); ctx.ellipse(6, TORSO_TOP + 10, 4, 8, 0.12, 0, TAU); ctx.fill();
+    ctx.restore();
+    // the head: skin over the top of the union, smaller than the standing head
+    ctx.beginPath(); ctx.arc(0, TORSO_TOP - 4, HEAD_R, 0, TAU);
+    ctx.fillStyle = pal.skin; ctx.fill();
+    // hair on the far side of it
+    ctx.beginPath();
+    ctx.arc(0, TORSO_TOP - 4, HEAD_R, Math.PI * 0.95, Math.PI * 1.75);
+    ctx.lineTo(0, TORSO_TOP - 4);
+    ctx.closePath();
+    ctx.fillStyle = pal.hair; ctx.fill();
+    // one outline around the whole body
+    path();
+    ctx.strokeStyle = pal.dark; ctx.lineWidth = 2.2; ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, TORSO_TOP - 4, HEAD_R, 0, TAU);
+    ctx.stroke();
+    // an eye, because a face is what tells you which end is the head
+    ctx.fillStyle = '#f4efe2';
+    ctx.beginPath(); ctx.arc(4.2, TORSO_TOP - 5, 2.2, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#1a1113';
+    ctx.beginPath(); ctx.arc(4.9, TORSO_TOP - 5, 1.1, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+  FM.drawFallen = drawFallen;
+
   /* the tray: the man who fights behind a bakery tray. It has to be readable in one look - a sheet
      of steel held across his chest - because the whole fight with him is "hit it and nothing
      happens, so do something else". When the heavy knocks it aside it hangs down and away, which
@@ -2286,6 +2349,17 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       ctx.translate(0, -3 * k);
     }
 
+    // flat on the street the assembled body does not read: draw it as one shape instead
+    if (down && !FM.SKIP_FALLEN) {   // SKIP_FALLEN is the negative control for qa/check-down.js
+      const kf = dyingK(f, isPlayer);
+      if (kf > 0.5) {
+        ctx.globalAlpha = Math.min(1, (kf - 0.5) / 0.35);
+        drawFallen(ctx, f, pal, C);
+        ctx.globalAlpha = 1;
+        ctx.restore();
+        return;
+      }
+    }
     const hipY = -43, shoulderY = -78;
     const lean = pose.lean + (f.state === 'walk' ? Math.sin(f.walkPhase) * 0.03 : 0);
     const shX = Math.sin(lean) * (hipY - shoulderY), shY = hipY - Math.cos(lean) * (hipY - shoulderY);
@@ -4739,7 +4813,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r124 · 20:42';
+  const BUILD = 'r125 · 20:45';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
