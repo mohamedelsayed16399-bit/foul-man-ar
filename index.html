@@ -1890,6 +1890,17 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.strokeStyle = tint ? '#ffffff' : col; ctx.lineWidth = w1; ctx.stroke();
     ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
     ctx.strokeStyle = tint ? '#ffffff' : col; ctx.lineWidth = w2; ctx.stroke();
+    // the lit edge: the same limb carries two values, and the light is from the top-left for every
+    // one of them. One thin stroke on the upper-left side, and a limb stops being a flat bar
+    if (!tint) {
+      ctx.strokeStyle = 'rgba(255,244,214,0.20)';
+      ctx.lineWidth = Math.max(1, w1 * 0.30);
+      ctx.beginPath();
+      ctx.moveTo(x0 - w1 * 0.26, y0);
+      ctx.lineTo(x1 - w2 * 0.24, y1);
+      ctx.lineTo(x2 - w2 * 0.22, y2);
+      ctx.stroke();
+    }
     return [x2, y2];
   }
 
@@ -2022,11 +2033,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     const tint = flashK > 0.05;
     const C = c => flashK > 0.05 ? mixWhite(c, flashK) : c;
 
-    // shadow
-    ctx.save();
-    ctx.globalAlpha = 0.34; ctx.fillStyle = '#000';
-    ctx.beginPath(); ctx.ellipse(px, py + 1, 22 * s, 6.5 * s, 0, 0, TAU); ctx.fill();
-    ctx.restore();
+    // shadow: darkest where the shoes meet the street, thinning away from the light
+    contactShadow(ctx, px, py + 1.5, 22 * s, 7 * s, 0.52);
 
     ctx.save();
     ctx.translate(px, py + (pose.bob || 0));
@@ -2482,6 +2490,144 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   // The second half of the campaign happens in a night market: same street, dressed. Drawn as an
   // overlay on the baked street rather than a second scene, so the geometry the fights were tuned on
   // does not move - only what is behind it.
+  /* ---------------- surface, light and depth ----------------
+     One light for the whole street, from the top-left, and it is the same angle on the walls, the
+     awnings, the men and their shadows. The textures are small tiles painted once at load and
+     repeated: no per-frame cost, and the same call on a phone that has nothing to spare. */
+  const LIGHT = { x: -0.55, y: -0.83 };
+  FM.LIGHT = LIGHT;
+
+  function hash01(i, j) {
+    let h = (i * 374761393 + j * 668265263) | 0;
+    h = (h ^ (h >> 13)) * 1274126177 | 0;
+    return ((h ^ (h >> 16)) >>> 0) / 4294967296;
+  }
+
+  const TEX = {};
+  function tile(name, w, h, paint) {
+    if (TEX[name]) return TEX[name];
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const g = c.getContext('2d');
+    if (g) paint(g, w, h);
+    TEX[name] = c;
+    return c;
+  }
+  // brick, at the size a brick is next to a man 130 units tall: a course every 8 units, two bricks
+  // across the tile with the rows offset, so the seam never lines up with itself
+  function texBrick() {
+    return tile('brick', 64, 30, function (g) {
+      g.fillStyle = '#2b2028'; g.fillRect(0, 0, 64, 30);          // mortar, lighter than the brick
+      for (let r = 0; r < 6; r++) {
+        const off = (r % 2) ? -8 : 0;
+        for (let i = -1; i < 5; i++) {
+          const x = off + i * 16, y = r * 5;
+          const k = hash01(i + r * 7, r * 3 + 1);
+          const v = 0.70 + k * 0.66;
+          g.fillStyle = 'rgb(' + Math.round(112 * v) + ',' + Math.round(74 * v) + ',' + Math.round(66 * v) + ')';
+          g.fillRect(x + 0.5, y + 0.5, 15, 4);
+          g.fillStyle = 'rgba(255,226,190,0.14)';
+          g.fillRect(x + 0.5, y + 0.5, 15, 0.7);
+          g.fillStyle = 'rgba(0,0,0,0.22)';
+          g.fillRect(x + 0.5, y + 3.9, 15, 0.7);
+          // the odd brick has been knocked out and patched with something darker
+          if (hash01(i * 3 + r, r * 5 + 2) > 0.9) {
+            g.fillStyle = 'rgba(0,0,0,0.30)';
+            g.fillRect(x + 1.4, y + 1.1, 12.4, 2.6);
+          }
+        }
+      }
+    });
+  }
+
+  // plaster for the alley: a wash of speckle, no pattern you can name
+  function texPlaster() {
+    return tile('plaster', 32, 32, function (g) {
+      g.fillStyle = '#3a3038'; g.fillRect(0, 0, 32, 32);
+      for (let i = 0; i < 90; i++) {
+        const x = hash01(i, 1) * 32, y = hash01(i, 2) * 32, a = 0.05 + hash01(i, 3) * 0.16;
+        g.fillStyle = hash01(i, 4) > 0.5 ? 'rgba(255,240,215,' + a + ')' : 'rgba(0,0,0,' + a + ')';
+        g.fillRect(x, y, 1 + hash01(i, 5) * 2, 1 + hash01(i, 6) * 2);
+      }
+    });
+  }
+  // asphalt: grain, and the grain is what makes a road a road instead of a brown rectangle
+  function texAsphalt() {
+    return tile('asphalt', 32, 32, function (g) {
+      g.fillStyle = '#4a4240'; g.fillRect(0, 0, 32, 32);
+      for (let i = 0; i < 140; i++) {
+        const x = hash01(i, 11) * 32, y = hash01(i, 12) * 32, k = hash01(i, 13);
+        g.fillStyle = k > 0.62 ? 'rgba(255,244,224,' + (0.04 + k * 0.10) + ')' : 'rgba(0,0,0,' + (0.06 + k * 0.16) + ')';
+        g.fillRect(x, y, 1 + k, 1 + k);
+      }
+    });
+  }
+
+  function fillTex(ctx, t, x, y, w, h, alpha, op) {
+    if (!ctx.createPattern) return;
+    const pat = ctx.createPattern(t, 'repeat');
+    if (!pat) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.globalCompositeOperation = op || 'overlay';
+    ctx.fillStyle = pat;
+    ctx.fillRect(x, y, w, h);
+    ctx.restore();
+  }
+
+  // the shadow every object stands in: darkest where it touches the ground, and it leans away from
+  // the light instead of sitting under the feet like a coin
+  function contactShadow(ctx, x, y, rx, ry, alpha) {
+    if (!ctx.createRadialGradient) return;
+    const g = ctx.createRadialGradient(x + rx * 0.18, y, 1, x + rx * 0.18, y, rx * 1.15);
+    g.addColorStop(0, 'rgba(0,0,0,' + (alpha || 0.5) + ')');
+    g.addColorStop(0.5, 'rgba(0,0,0,' + (alpha || 0.5) * 0.45 + ')');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.save();
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.ellipse(x + rx * 0.18, y, rx * 1.15, ry, 0, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+
+  // one pass over the finished street: textures on the surfaces, one light over all of it, and the
+  // far half pushed back. Called for the day bake and the night bake both - the market is the street
+  // the player sees most of the run, and a treated day street next to a flat night one reads as two
+  // different games.
+  // one wall, textured before anything is painted on it: a window frame is not made of brick
+  function wallTex(ctx, x, y, w, h, brickAlpha) {
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    fillTex(ctx, texBrick(), x, y, w, h, brickAlpha, 'soft-light');
+    fillTex(ctx, texPlaster(), x, y, w, h, 0.16, 'soft-light');
+    ctx.restore();
+  }
+
+  function paintSurfaces(ctx) {
+    // the road: grain that thins with distance, banded so the near kerb is not the far kerb
+    const BANDS = 9, top = 404, bot = H;
+    for (let i = 0; i < BANDS; i++) {
+      const y0 = top + (bot - top) * (i / BANDS), y1 = top + (bot - top) * ((i + 1) / BANDS);
+      fillTex(ctx, texAsphalt(), 0, y0, W, y1 - y0 + 1, 0.07 + 0.30 * Math.pow(i / (BANDS - 1), 1.4), 'overlay');
+    }
+
+    // the light itself: bright at the top-left corner, and the bottom-right of the street in shade
+    const lg = ctx.createLinearGradient(0, 0, W * 0.9, H * 0.85);
+    lg.addColorStop(0, 'rgba(255,238,200,0.26)');
+    lg.addColorStop(0.45, 'rgba(255,238,200,0.04)');
+    lg.addColorStop(1, 'rgba(10,6,16,0.22)');
+    ctx.save();
+    ctx.globalCompositeOperation = 'overlay';
+    ctx.fillStyle = lg; ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+
+    // depth: the far end of the street loses contrast and goes cool, the near end keeps its warmth
+    const dg = ctx.createLinearGradient(0, 60, 0, 470);
+    dg.addColorStop(0, 'rgba(104,118,170,0.26)');
+    dg.addColorStop(0.5, 'rgba(96,104,150,0.10)');
+    dg.addColorStop(1, 'rgba(90,96,130,0)');
+    ctx.fillStyle = dg; ctx.fillRect(0, 60, W, 400);
+  }
+
   function paintMarket(ctx) {
     // the light drops and warms: a wash over the sky, not a new sky
     const night = ctx.createLinearGradient(0, 0, 0, 470);
@@ -2538,6 +2684,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.fillStyle = 'rgba(255,206,130,0.9)';
     ctx.beginPath(); ctx.arc(325, 384, 3.2, 0, TAU); ctx.fill();
 
+    // the stalls stand on the ground: without this they read as pictures pasted on the road
+    contactShadow(ctx, 46, 440, 44, 11, 0.5);
+    contactShadow(ctx, 326, 440, 36, 10, 0.5);
+
     // lanterns on the wall behind, each with its own small glow
     for (const [lx, ly] of [[44, 336], [140, 344], [262, 340], [330, 348]]) {
       const g2 = ctx.createRadialGradient(lx, ly, 1, lx, ly, 18);
@@ -2582,6 +2732,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     /* left building */
     ctx.fillStyle = '#4a2b3c';
     ctx.fillRect(-10, 112, 140, 292);
+    wallTex(ctx, -10, 112, 140, 292, 0.95);
     ctx.fillStyle = 'rgba(0,0,0,0.22)';
     ctx.fillRect(-10, 112, 140, 10);
     for (let row = 0; row < 3; row++) {
@@ -2618,6 +2769,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     /* right building */
     ctx.fillStyle = '#3c2233';
     ctx.fillRect(232, 92, 138, 312);
+    wallTex(ctx, 232, 92, 138, 312, 0.95);
     ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(232, 92, 138, 10);
     for (let row = 0; row < 3; row++) {
       for (let col = 0; col < 2; col++) {
@@ -2650,6 +2802,17 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     /* centre alley */
     ctx.fillStyle = '#2a1a26';
     ctx.fillRect(128, 236, 106, 172);
+    wallTex(ctx, 128, 236, 106, 172, 0.7);
+    // grime where the walls meet the street: every wall in the world is dirty at the bottom
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-10, 100, 148, 306); ctx.rect(232, 92, 140, 314); ctx.rect(128, 236, 106, 172);
+    ctx.clip();
+    const ao = ctx.createLinearGradient(0, 296, 0, 408);
+    ao.addColorStop(0, 'rgba(0,0,0,0)');
+    ao.addColorStop(1, 'rgba(0,0,0,0.44)');
+    ctx.fillStyle = ao; ctx.fillRect(-10, 296, 382, 112);
+    ctx.restore();
     const alleyG = ctx.createLinearGradient(0, 236, 0, 408);
     alleyG.addColorStop(0, 'rgba(255,170,110,0.10)');
     alleyG.addColorStop(1, 'rgba(255,170,110,0)');
@@ -2923,6 +3086,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     b.save();
     b.scale(2, 2);
     paintBackdrop(b);
+    paintSurfaces(b);
     b.restore();
     // the night market is the same street with the market painted over it, baked once
     const nb = this.bdNight.getContext('2d');
@@ -2932,6 +3096,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     nb.scale(2, 2);
     paintBackdrop(nb);
     paintMarket(nb);
+    paintSurfaces(nb);
     nb.restore();
     this.backdropPaints = (this.backdropPaints || 0) + 1;
     if (FM.tag) FM.tag('backdrop-painted', { n: this.backdropPaints });
@@ -3943,7 +4108,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r97 · 17:09';
+  const BUILD = 'r98 · 17:16';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
