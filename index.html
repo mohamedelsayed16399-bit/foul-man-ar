@@ -4023,8 +4023,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       ctx.closePath(); ctx.fill();
     }
     this.hintDraws[0].ring = { x: jx, y: jy, rMax: rMax, chev: chev };
-    // the line itself, in a pill above the controls so it never covers a button
-    const py = 566, pw = 190;
+    // The line itself, in the teaching slot under the HUD - the same slot the tray hint uses.
+    // It used to sit just above the buttons, and that put it exactly on the band where a fallen
+    // body lies: the pill covered the mass and left the head showing, which is the floating head
+    // that came back from the phone-sized frame. The ring still points at the stick; the words
+    // move out of the fight.
+    const py = 112, pw = 190;
     ctx.globalAlpha = 0.92;
     ctx.fillStyle = 'rgba(10,6,12,0.88)';
     rr(ctx, 180 - pw / 2, py - 14, pw, 28, 14); ctx.fill();
@@ -4732,7 +4736,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r121 · 20:35';
+  const BUILD = 'r122 · 20:37';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
