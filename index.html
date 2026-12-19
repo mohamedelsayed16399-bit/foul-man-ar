@@ -2737,10 +2737,22 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     const pulse = 0.5 + 0.5 * Math.sin(this.t * 3.4);
     this.hintDraws.push({ x: jx, y: jy, text: 'اسحب بسرعة للدودج', pulse: pulse });
     ctx.save();
-    // a ring breathing around the stick: this is the control the line is talking about
-    ctx.globalAlpha = 0.30 + 0.34 * pulse;
-    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.6;
-    ctx.beginPath(); ctx.arc(jx, jy, jr + 6 + pulse * 7, 0, TAU); ctx.stroke();
+    // a ring breathing AROUND the stick's own cream ring, thick and deep enough to read against it:
+    // a thin amber line on a cream line is two colours of the same stroke, which is no signal at all
+    ctx.globalAlpha = 0.62 + 0.30 * pulse;
+    ctx.strokeStyle = '#ff8f2e'; ctx.lineWidth = 4.5;
+    ctx.beginPath(); ctx.arc(jx, jy, jr + 13 + pulse * 7, 0, TAU); ctx.stroke();
+    // two chevrons outside the ring: the gesture, not just a highlight
+    ctx.globalAlpha = 0.75 + 0.25 * pulse;
+    ctx.fillStyle = '#ff8f2e';
+    for (const dir of [-1, 1]) {
+      const bx = jx + dir * (jr + 26 + pulse * 5);
+      ctx.beginPath();
+      ctx.moveTo(bx + dir * 8, jy);
+      ctx.lineTo(bx - dir * 4, jy - 9);
+      ctx.lineTo(bx - dir * 4, jy + 9);
+      ctx.closePath(); ctx.fill();
+    }
     // the line itself, in a pill above the controls so it never covers a button
     const py = 566, pw = 190;
     ctx.globalAlpha = 0.92;
@@ -2777,7 +2789,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.fillStyle = b1; rr(ctx, 80, 366, 200, 52, 26); ctx.fill();
     ctx.strokeStyle = '#3a1608'; ctx.lineWidth = 4; ctx.stroke();
     txt(ctx, 'كمّل', 180, 393, { size: 22, weight: 900, color: '#3a1208' });
-    ctx.fillStyle = 'rgba(255,255,255,0.12)'; rr(ctx, 96, 444, 168, 42, 21); ctx.fill();
+    // the secondary action is quieter by COLOUR, not by transparency: a see-through button lets the
+    // fight walk through it, and a button you can see through reads as a label, not a button
+    ctx.fillStyle = '#241821'; rr(ctx, 96, 444, 168, 42, 21); ctx.fill();
+    ctx.strokeStyle = 'rgba(242,193,78,0.55)'; ctx.lineWidth = 1.6; ctx.stroke();
     txt(ctx, 'من الأول', 180, 466, { size: 15, weight: 900, color: '#ffe9c9' });
     ctx.restore();
   };
@@ -3265,7 +3280,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r45 · 09:26';
+  const BUILD = 'r46 · 09:50';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
