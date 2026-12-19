@@ -558,6 +558,7 @@
     this.score = 0; this.combo = 0; this.maxCombo = 0; this.comboTimer = 0;
     this.time = 0; this.state = 'play'; this.wave = 0;
     this.stats = { hits: 0, hitsTaken: 0, kills: 0, dmgDealt: 0, dmgTaken: 0, parries: 0, finishers: 0, waves: [], startTime: 0, crates: 0, pickups: 0 };
+    this.hintTray = 0; this.trayHintShown = false;
     this.buildProps();
     this.nextWave();
   };
@@ -724,6 +725,10 @@
         // heavy. Without this a player with no heavy energy could stand there forever, and a fight
         // with no way through is not a puzzle, it is a wall.
         e.guardHits = (e.guardHits || 0) + 1;
+        // the first time a punch rings off the tray, say the way through once. a mechanic the player
+        // cannot discover is a mechanic that does not exist, and this one is the only enemy in the
+        // game that refuses a plain punch.
+        if (!this.trayHintShown) { this.trayHintShown = true; this.hintTray = 3.4; }
         if (e.guardHits >= 3) { e.guardHits = 0; e.shieldDown = 1.1; }
         this.addText(e.x, feetY(e.z) - e.def.h - 4, 'صاج', '#cfe0ea', 13);
         this.sparks.push({ x: e.x + p.face * 7, y: feetY(e.z) - e.def.h * 0.52, a: (p.face > 0 ? 0.2 : Math.PI - 0.2), life: 0.16, max: 0.16, len: 12, w: 2 });
@@ -801,6 +806,7 @@
     for (const e of this.enemies) { if (e.shieldDown > 0) e.shieldDown = Math.max(0, e.shieldDown - dt); if (e.blockT > 0) e.blockT = Math.max(0, e.blockT - dt); }
     const p = this.player;
     if (p && p.flash > 0) { p.flash -= dt; if (p.flash < 0) p.flash = 0; }
+    if (this.hintTray > 0) this.hintTray = Math.max(0, this.hintTray - dt);
     if (p && p.weaponT > 0) {
       p.weaponT = Math.max(0, p.weaponT - dt);
       if (p.weaponT === 0) this.addText(p.x, feetY(p.z) - 150, 'خلصت', '#c9c2b0', 13);

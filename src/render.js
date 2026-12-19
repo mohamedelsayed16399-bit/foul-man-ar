@@ -315,18 +315,47 @@
      of steel held across his chest - because the whole fight with him is "hit it and nothing
      happens, so do something else". When the heavy knocks it aside it hangs down and away, which
      is the player's one-beat window. */
-  /* the shouma: a length of cane in the player's front hand while the pickup lasts. It is drawn
-     over the fist, angled forward, so a glance at the player tells you whether he is still armed. */
+  /* the shouma: a length of cane in the player's front hand while the pickup lasts.
+
+     It is drawn the way everything else in this street is drawn - a heavy dark outline, a wood that
+     is warmer and darker than the crates so it never merges with them, and a pale band at the
+     striking end so the stick has a readable tip. And it is held OUT, ahead of his body with the
+     tip where the blow lands: the whole point of the weapon is that it reaches further than his
+     arm, so a stick lying across his chest would be a drawing that argues against the mechanic. */
   function drawShouma(ctx, f, t) {
-    const s = depthScale(f.z);
-    const sw = f.state === 'punch' ? Math.sin(clamp((f.t || 0) / 0.16, 0, 1) * Math.PI) * 0.7 : 0;
+    // the grip is the hand the body was just drawn with: drawHuman records the front fist's world
+    // position in f.fistW, so the shaft comes out of the fist and not out of his hip
+    const s0 = depthScale(f.z) * ((f.def && f.def.h ? f.def.h : 130) / 100);
+    const sw = f.state === 'punch' ? Math.sin(clamp((f.t || 0) / 0.16, 0, 1) * Math.PI) : 0;
+    const hand = f.fistW || { x: f.x + f.face * 12 * s0, y: feetY(f.z) - 74 * s0 };
+    const hx = hand.x, hy = hand.y;
+    const len = 42 * s0;                      // the same length it had before the grip moved
+    const ang = -0.34 - sw * 0.30;            // forward and up; the swing lifts the tip
+    const tipX = hx + f.face * Math.cos(ang) * len;
+    const tipY = hy + Math.sin(ang) * len;
+    const bx = hx + f.face * Math.cos(ang) * len * 0.74;
+    const by = hy + Math.sin(ang) * len * 0.74;
     ctx.save();
-    ctx.translate(f.x + f.face * 13 * s, feetY(f.z) - (f.def && f.def.h ? f.def.h : 130) * 0.46 * s);
-    ctx.scale(s, s);
-    ctx.rotate(f.face * (0.55 - sw));
-    ctx.fillStyle = '#c99a55'; rr(ctx, -4, -20, 5.2, 42, 2.4); ctx.fill();
-    ctx.strokeStyle = '#5e3f1f'; ctx.lineWidth = 1.6; ctx.stroke();
-    ctx.fillStyle = '#8a5f2c'; rr(ctx, -4.4, -23, 6, 7, 2); ctx.fill();
+    ctx.lineCap = 'round';
+    // the outline every other object in the frame has, at the character's own weight
+    ctx.strokeStyle = '#3a2214'; ctx.lineWidth = 9.6 * s0;
+    ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(tipX, tipY); ctx.stroke();
+    // the cane itself: dark at the grip, warmer toward the end
+    const g = ctx.createLinearGradient(hx, hy, tipX, tipY);
+    g.addColorStop(0, '#5f3714');
+    g.addColorStop(0.55, '#8a5524');
+    g.addColorStop(1, '#a9702f');
+    ctx.strokeStyle = g; ctx.lineWidth = 6.2 * s0; ctx.stroke();
+    // a pale band at the striking end, so the tip is a thing you can see
+    ctx.strokeStyle = 'rgba(255,232,180,0.9)'; ctx.lineWidth = 4.6 * s0;
+    ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(tipX, tipY); ctx.stroke();
+    ctx.strokeStyle = '#3a2214'; ctx.lineWidth = 1.6 * s0;
+    ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(tipX, tipY); ctx.stroke();
+    // the fist closes on the shaft: drawn on top of it, so the stick is in the hand
+    ctx.fillStyle = '#8a5a3c';
+    ctx.beginPath(); ctx.arc(hx, hy, 5.4 * s0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#3a2214'; ctx.lineWidth = 2.4 * s0; ctx.stroke();
+    ctx.lineCap = 'butt';
     ctx.restore();
   }
 
@@ -2007,6 +2036,27 @@
   /* The dodge had no way to be discovered: it is a flick of the stick, and nothing on screen ever
      said so. One line teaches it - on the first wave only, until the player dodges once, and never
      again after that (the page remembers). It sits above the controls, never on them. */
+  /* the tray's one line of teaching: shown once, the first time a punch rings off the sheet, and
+     never again in that run. It sits above the buttons where the player's eye already is after a
+     hit, not in a corner. */
+  Renderer.prototype.drawTrayHint = function (g) {
+    this.trayHintDraws = [];
+    if (!(g.hintTray > 0) || g.state !== 'play') return;
+    const ctx = this.ctx;
+    const k = clamp(g.hintTray / 3.4, 0, 1);
+    const a = k > 0.85 ? (1 - k) / 0.15 : Math.min(1, k / 0.25);
+    const y = 604;
+    this.trayHintDraws.push({ x: 180, y: y, text: 'الصاج بيتكسر بالضربة التقيلة', alpha: a });
+    ctx.save();
+    ctx.globalAlpha = 0.86 * a;
+    ctx.fillStyle = 'rgba(18,10,14,0.82)';
+    rr(ctx, 26, y - 22, 308, 30, 8); ctx.fill();
+    ctx.strokeStyle = 'rgba(242,193,78,0.75)'; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.globalAlpha = a;
+    txt(ctx, 'الصاج بيتكسر بالضربة التقيلة', 180, y, { size: 13, weight: 700, color: '#ffe9a8', align: 'center' });
+    ctx.restore();
+  };
+
   Renderer.prototype.drawDodgeHint = function (g) {
     this.hintDraws = [];
     if (!g.hintDodge || g.dodgeDone) return;
@@ -2131,6 +2181,23 @@
       ctx.lineWidth = 2.2;
       rr(ctx, hpX - 1, hpY - 1, hpW + 2, 18, 9); ctx.stroke();
       ctx.restore();
+    }
+
+    // the shouma's clock, under the health bar: a weapon that runs out with no visible countdown is
+    // a weapon the player only notices when it is already gone. the bar is the pickup's own icon
+    // plus the seconds it has left, so it reads without a word.
+    if (p.weaponT > 0) {
+      const wW = 78, wX = hpX, wY = hpY + 20;
+      ctx.fillStyle = 'rgba(0,0,0,0.55)'; rr(ctx, wX, wY, wW, 8, 4); ctx.fill();
+      ctx.fillStyle = '#a9702f';
+      rr(ctx, wX + 1.5, wY + 1.5, (wW - 3) * clamp(p.weaponT / 25, 0, 1), 5, 2.5); ctx.fill();
+      ctx.strokeStyle = 'rgba(58,34,20,0.9)'; ctx.lineWidth = 1.4;
+      rr(ctx, wX, wY, wW, 8, 4); ctx.stroke();
+      // the stick itself, small, at the left of the bar
+      ctx.strokeStyle = '#3a2214'; ctx.lineWidth = 5.4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(wX - 9, wY + 9); ctx.lineTo(wX - 3, wY - 1); ctx.stroke();
+      ctx.strokeStyle = '#8a5524'; ctx.lineWidth = 3.2; ctx.stroke();
+      ctx.lineCap = 'butt';
     }
 
     txt(ctx, 'فول مان', hpX + 2, 72, { size: 13, weight: 900, color: '#ffd166', align: 'left' });
@@ -2648,7 +2715,7 @@
     if (g.state === 'play') this.drawControls(g);
     // on top of the controls: the ring is around the stick, and the stick's own pad would paint
     // over its lower half if this went first
-    if (g.state !== 'title') this.drawDodgeHint(g);
+    if (g.state !== 'title') { this.drawDodgeHint(g); this.drawTrayHint(g); }
     ctx.restore();
   };
 
