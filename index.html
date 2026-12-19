@@ -188,6 +188,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.02);
     },
     hit(power, kind) {
+      try { this._hit(power, kind); } catch (err) { /* audio must never break the fight */ }
+    },
+    _hit(power, kind) {
       if (!this.on) return; this.init(); const c = this.ctx; if (!c) return;
       const k = kind || (power >= 0.8 ? 'heavy' : 'light');
       if (k === 'light') {                       // jab: short, high, snappy
@@ -228,6 +231,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       });
     },
     ko() {
+      try { this._ko(); } catch (err) {}
+    },
+    _ko() {
       if (!this.on) return; this.init(); const c = this.ctx; if (!c) return;
       const t = c.currentTime, o = c.createOscillator(), g = c.createGain();
       o.type = 'sawtooth'; o.frequency.setValueAtTime(300, t);
@@ -495,9 +501,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.addParticles(e.x + p.face * -6, fy, opts.knockdown ? 9 : 5, crit ? '#ffc61a' : '#ff9f2e', opts.knockdown ? 1.3 : 1, 1.5);
     if (opts.knockdown) this.addText(e.x, fy - 40, (crit ? '×2 ' : '') + dmg, '#ffd23f', 24);
     else this.addText(e.x, fy - 16, (crit ? '×2 ' : '') + dmg, crit ? '#ffe066' : '#ffffff', crit ? 19 : 15);
-    Sfx.hit(opts.knockdown ? 1 : 0.6, opts.knockdown ? 'finish' : ((opts.hs || 0) >= 0.075 ? 'heavy' : 'light'));
-
     if (e.hp <= 0) this.killEnemy(e);
+    Sfx.hit(opts.knockdown ? 1 : 0.6, opts.knockdown ? 'finish' : ((opts.hs || 0) >= 0.075 ? 'heavy' : 'light'));
     return dmg;
   };
 
@@ -2446,8 +2451,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     const ctx = this.ctx;
     ctx.save();
     ctx.fillStyle = 'rgba(20,4,8,0.78)'; ctx.fillRect(0, 0, W, H);
-    txt(ctx, 'خلصت اللعب', 180, 220, { size: 40, weight: 900, color: '#ff6b57', outline: 'rgba(30,4,6,0.9)', ow: 7 });
-    txt(ctx, 'وصلت للموجة ' + g.wave, 180, 268, { size: 16, weight: 700, color: '#ffd9a8' });
+    txt(ctx, 'خسرت', 180, 220, { size: 40, weight: 900, color: '#ff6b57', outline: 'rgba(30,4,6,0.9)', ow: 7 });
+    txt(ctx, 'فول مان وقع في الموجة ' + g.wave, 180, 268, { size: 16, weight: 700, color: '#ffd9a8' });
     txt(ctx, String(g.score), 180, 330, { size: 52, weight: 900, color: '#ffe9a8', outline: 'rgba(40,10,10,0.9)', ow: 6 });
     txt(ctx, 'نقط', 180, 366, { size: 13, weight: 700, color: 'rgba(255,220,180,0.7)' });
     txt(ctx, 'أعلى كومبو: ' + g.maxCombo + '  ·  قتلت ' + g.stats.kills, 180, 400, { size: 12, weight: 700, color: 'rgba(255,220,180,0.75)' });
