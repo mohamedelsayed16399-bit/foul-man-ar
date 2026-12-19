@@ -298,7 +298,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
 
   function waveDef(n, rng) {
     if (n <= WAVES.length) return WAVES[n - 1].slice();
-    const pool = ['thug', 'thug', 'brute', 'thrower', 'dog'];
+    const pool = ['thug', 'thug', 'saes', 'brute', 'thrower', 'dog', 'saes'];
     const out = [];
     const count = Math.min(9, 4 + Math.floor(n / 2));
     for (let i = 0; i < count; i++) out.push(pool[Math.floor((rng ? rng() : 0.5) * pool.length)]);
@@ -375,10 +375,17 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     // gradual ramp for 1-3, a real step up for 4-6: the player learns first, then fights
     // waves 1-3 are untouched on purpose; only 4-6 get steeper
     const LATE = { 4: 1.12, 5: 1.20, 6: 1.32 };
-    const late = LATE[wave] || 1;
+    const late = LATE[wave] || (wave > 6 ? LATE[6] : 1);   // the wave-6 boost is a floor, not a spike
+    // endless only: past wave 6 the health ramp was the only thing growing, so a competent player
+    // could stand in the street forever - the enemies took longer to kill and never hit harder.
+    // waves 1-6 keep deep = 0 and are untouched.
+    const deep = Math.max(0, wave - 6);
+    const deepDmg = Math.min(2.0, 1 + deep * 0.05);
+    const deepSpd = Math.min(1.25, 1 + deep * 0.015);
     const d = Object.assign({}, base, {
-      dmg: Math.max(1, Math.round(base.dmg * late)),
-      wind: +(base.wind * (wave >= 4 ? Math.max(0.9, 1 - (wave - 4) * 0.05) : 1)).toFixed(3)
+      dmg: Math.max(1, Math.round(base.dmg * late * deepDmg)),
+      spd: base.spd * deepSpd,
+      wind: +(base.wind * (wave >= 4 ? Math.max(0.85, 1 - (wave - 4) * 0.05) : 1)).toFixed(3)
     });
     const scaleHp = 1 + Math.max(0, wave - 4) * 0.12;
     const fromLeft = rng() < 0.5;
@@ -3306,7 +3313,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r47 · 09:56';
+  const BUILD = 'r48 · 10:27';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
