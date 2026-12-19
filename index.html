@@ -2283,6 +2283,22 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       ctx.translate(0, -3 * k);
     }
 
+    // The mass of a man lying down, drawn before his limbs: a capsule from his hips to his shoulders
+    // in his own shirt colour with the same dark outline as everything else. Rotated flat, the limbs
+    // alone read as a head and a pair of shoes at 360 px; the capsule is what makes the silhouette a
+    // body. It fades in with the fall so the standing beat (X eyes) is untouched.
+    if (down) {
+      const kb = dyingK(f, isPlayer);
+      if (kb > 0.45) {
+        ctx.globalAlpha = Math.min(1, (kb - 0.45) / 0.3);
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = pal.dark; ctx.lineWidth = 21;
+        ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(0, -84); ctx.stroke();
+        ctx.strokeStyle = C(pal.shirt); ctx.lineWidth = 16;
+        ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(0, -84); ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    }
     const hipY = -43, shoulderY = -78;
     const lean = pose.lean + (f.state === 'walk' ? Math.sin(f.walkPhase) * 0.03 : 0);
     const shX = Math.sin(lean) * (hipY - shoulderY), shY = hipY - Math.cos(lean) * (hipY - shoulderY);
@@ -4736,7 +4752,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r122 · 20:37';
+  const BUILD = 'r123 · 20:39';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
