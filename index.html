@@ -116,7 +116,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   // three men at a time instead of six is the right call for a readable brawl, but it makes the
   // street gentler: fewer bodies means fewer fists. The men who do reach you have to hit like the
   // crowd used to, so the pressure curve comes back without the pile-up. This is the dial.
-  const DMG_MUL = 1.34;
+  const DMG_MUL = 1.22;
   for (const k in ENEMY) {
     ENEMY[k].dmg = Math.round(ENEMY[k].dmg * DMG_MUL);
     if (ENEMY[k].throwDmg) ENEMY[k].throwDmg = Math.round(ENEMY[k].throwDmg * DMG_MUL);
@@ -526,7 +526,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       hp: PSTAT.hp, maxHp: PSTAT.hp,
       state: 'idle', t: 0, animT: 0, walkPhase: 0,
       atk: null, chain: 0, bufPunch: 0, bufHeavy: 0,
-      blockHold: false, blockT: 0, parry: 0, guardDelay: 0, hurtLen: 0.3,
+      blockHold: false, blockT: 0, parry: 0, guardDelay: 0, hurtLen: 0.3, counterReady: false,
       weaponT: 0,
       energy: 40, maxEnergy: 100, chargeReady: false, chargeFlash: 0,
       iframes: 0, flash: 0, hurtT: 0,
@@ -941,6 +941,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
           this.parryCounter(opts.source, dmg);
         }
         p.punishT = 0.9;   // the parry is not a reward, it is a window: hit him while he is stopped
+        p.counterReady = true;   // and the first blow inside it lands materially harder
         return;
       }
       // Chip is the price of guarding, and it is priced by timing: a guard raised just outside the
@@ -950,7 +951,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       // at 22 hp blocked a thrower for 125 s and the wave could neither end nor be lost.
       // FM.LEGACY_CHIP restores the flat 6% for qa/hunt-stall.js's control.
       const early = Math.max(0, p.blockT - (PSTAT.parryWindow + p.parryBonus));
-      const chipFrac = FM.LEGACY_CHIP ? 0.06 : clamp(0.06 + early * (FM.CHIP_RATE || 0.90), 0.06, 0.55);
+      const chipFrac = FM.LEGACY_CHIP ? 0.06 : clamp(0.06 + early * (FM.CHIP_RATE || 1.00), 0.06, 0.55);
       const chip = Math.max(1, Math.round(dmg * chipFrac));
       // guarding never kills outright - but a player already down to his last point does not become
       // immortal by holding the button. At 1 hp the next guarded blow finishes him: otherwise a
@@ -1283,7 +1284,18 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       const wReach = p.weaponT > 0 ? 16 : 0;
       const wDmg = p.weaponT > 0 ? 1.5 : 1;
       if (dx > -16 && dx < spec.range + wReach + (e.def.low ? 8 : 0) && dz < spec.zt) {
-        this.hitEnemy(e, spec.dmg * wDmg, { kb: spec.kb, knockdown: !!spec.knockdown, hs: spec.hs });
+        // A parry opens the man: the next blow inside that window lands materially harder, once.
+        // This is what makes the risky play the rewarding one - a held block is safe and slow, a
+        // timed parry turns the fight. It is gated on punishT, which only a parry sets; a block
+        // never touches it, so a guarded hit can never become a counter.
+        const counter = p.counterReady && !FM.NO_COUNTER;
+        const mul = counter ? (FM.COUNTER_MUL || 2.8) : 1;
+        this.hitEnemy(e, spec.dmg * wDmg * mul, { kb: spec.kb, knockdown: !!spec.knockdown, hs: spec.hs });
+        if (counter) {
+          p.counterReady = false;         // one counter per parry: it is a window, not a stance
+          this.stats.counters = (this.stats.counters || 0) + 1;
+          this.addText(e.x, feetY(e.z) - (e.def.h || 126) - 20, 'رد', '#9ef7c4', 15, e);
+        }
         any = true;
       }
     }
@@ -4937,7 +4949,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r140 · 23:46';
+  const BUILD = 'r141 · 23:52';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
