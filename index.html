@@ -39,7 +39,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   /* constants                                                         */
   /* ---------------------------------------------------------------- */
   const W = 360, H = 780;              // design resolution (portrait)
-  const ARENA_L = 68, ARENA_R = 292;   // walkable x range
+  const ARENA_L = 78, ARENA_R = 282;   // walkable x range
   const GROUND_TOP = 418, GROUND_BOT = 598; // feet-y for depth z=0..1
   const PLAYER_H = 130;
 
@@ -268,7 +268,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   'use strict';
   const FM = global.FM;
   const { W, H, clamp, lerp, sign, feetY, COMBO, HEAVY, PSTAT, ENEMY, WAVES, UPGRADES, Sfx } = FM;
-  const ARENA_L = 68, ARENA_R = 292;
+  const ARENA_L = 78, ARENA_R = 282;
 
   function waveDef(n, rng) {
     if (n <= WAVES.length) return WAVES[n - 1].slice();
@@ -1758,15 +1758,15 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       }
     }
     ctx.fillStyle = '#a3242f';
-    rr(ctx, 230, 286, 122, 40, 5); ctx.fill();
+    rr(ctx, 232, 288, 80, 34, 5); ctx.fill();
     ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 2.5; ctx.stroke();
     ctx.fillStyle = '#ffe9a8';
-    ctx.font = '900 17px Cairo, system-ui, sans-serif';
+    ctx.font = '900 13px Cairo, system-ui, sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('فول و طعمية', 291, 303);
-    ctx.font = '700 10px Cairo, system-ui, sans-serif';
+    ctx.fillText('فول و طعمية', 272, 302);
+    ctx.font = '700 8px Cairo, system-ui, sans-serif';
     ctx.fillStyle = '#ffd8a8';
-    ctx.fillText('الحاج سيد', 291, 318);
+    ctx.fillText('الحاج سيد', 272, 314);
     for (let i = 0; i < 8; i++) {
       ctx.fillStyle = i % 2 ? '#e9dcc3' : '#b8342f';
       ctx.beginPath();
@@ -1969,7 +1969,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.ctx = canvas.getContext('2d');
     this.dpr = 1; this.scale = 1; this.ox = 0; this.oy = 0;
     this.t = 0;
-    this.worldZoom = 1.42;
+    this.worldZoom = 1.35;
     this.trail = [];
     this.bd = document.createElement('canvas');
     this.bd.width = W * 2; this.bd.height = H * 2;
