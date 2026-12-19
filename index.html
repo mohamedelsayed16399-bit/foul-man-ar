@@ -3206,9 +3206,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     // ---- controls ----
     const rows = [
       ['عصاية التحكم', 'امشي في الحتة · اسحب بسرعة = دودج'],
-      ['ضرب', 'دوس ورا بعض = كومبو لحد ٤ ضربات'],
+      ['ضرب', 'دوس ورا بعض = كومبو لحد 4 ضربات'],   // ascii digits here too: the hud counts in ascii, and two numeral systems on one screen read as two hands
       ['قاضية', 'ضربة تقيلة بتوقّع الخصم - محتاجة طاقة'],
-      ['صد', 'امسك الصد قبل الضربة = صد مثالي']
+      ['صد', 'امسك زرار الصد قبل الضربة = صد مثالي']   // 'امسك الصد' says the same word twice
     ];
     let y = 560;
     for (const r of rows) {
@@ -3483,7 +3483,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r65 · 13:35';
+  const BUILD = 'r66 · 13:39';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
