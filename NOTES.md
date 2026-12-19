@@ -20,6 +20,8 @@
 cannot choose an upgrade and cannot skip a stage. It writes `engine.input` and nothing else.
 Title, upgrade and game-over screens are still tapped for real — the channel is play input only.
 
+Screens (title, upgrade, pause, game over) are tapped for real.
+
 **It is an input, not a back door.** `node check-input.js` drives a real engine through the channel
 and proves it moves the hero and cannot touch the world; `node check-input.js --nochannel` proves
 the check fails when the channel is removed.
@@ -52,6 +54,9 @@ Every check has a positive control that must fail when the fix is removed:
 | `check-hud.js`     | both score numbers are labelled and separated                     | `--nolabel`    |
 | `check-dodge.js`   | the dodge exists, moves, and its iframes stop a blow              | `--nododge`    |
 | `check-input.js`   | the scripted channel drives the game and nothing more             | `--nochannel`  |
+| `check-hint.js`    | the dodge hint teaches once, then gets out of the way             | `--nohint`     |
+| `check-pause.js`   | pause freezes the world; no button is see-through                 | `--nopause`    |
+| `check-mute.js`    | the sound switch silences every voice and says which way          | `--nomute`     |
 
 ## Build
 
