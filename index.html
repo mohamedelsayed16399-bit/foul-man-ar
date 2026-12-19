@@ -95,8 +95,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ['thug', 'thug', 'thrower', 'thug', 'thug'],
     ['thug', 'dog', 'brute', 'thug', 'dog', 'thug'],
     ['thug', 'thrower', 'brute', 'dog', 'thug', 'brute', 'thrower'],
-    ['saes', 'saes', 'thug', 'dog', 'saes', 'thrower'],
-    ['boss', 'saes', 'brute', 'thrower']
+    ['saes', 'saes', 'thug', 'dog', 'saes', 'thrower', 'saes'],
+    ['boss', 'saes', 'brute', 'thrower', 'saes', 'dog']
   ];
 
   const UPGRADES = [
@@ -1560,7 +1560,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   function drawDog(ctx, f, t) {
-    const s = depthScale(f.z) * 1.34;
+    const s = depthScale(f.z) * 1.22;
     const px = f.x, py = feetY(f.z);
     const down = f.state === 'down' || f.state === 'dying';
     const flashK = f.flash > 0 ? Math.min(0.5, f.flash * 5) : 0;
@@ -1573,7 +1573,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.translate(px, py); ctx.scale(f.face * s, s);
     if (down) { ctx.translate(0, 4); ctx.scale(1.12, 0.5); }
     const gait = Math.sin(f.walkPhase || 0) * 0.55;
-    const fur = C('#b07f4f'), furD = C('#8a5f36'), dark = '#2e1b10';
+    const fur = C('#6f4f30'), furD = C('#523a22'), dark = '#241608';
     // legs (short)
     const legs = [[-11, gait], [-7, -gait], [8, -gait], [12, gait]];
     for (const L of legs) {
@@ -2107,7 +2107,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     const list = [];
     for (const e of g.enemies) list.push(e);
     if (!g.player.dead || g.player.hp > 0) list.push(g.player);
-    const floor = f => (f.dead || f.state === 'down') ? 0 : 1;
+    const floor = f => (f.dead || f.state === 'down') ? 0 : (f.type === 'dog' ? 0.6 : 1);
     list.sort((a, b) => (floor(a) - floor(b)) || (a.z - b.z));
 
     for (const f of list) {
