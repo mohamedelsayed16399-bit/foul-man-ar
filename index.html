@@ -637,6 +637,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     // The crowd beyond the three holds off-screen and steps in as the front falls, so every wave is
     // still the same number of men to beat - they just arrive two and three at a time.
     this.permits = Math.min(3, this.wave);
+    this.quitConfirm = 0;   // armed by the first tap on restart, spent or expired
     // fewer men at once means the men in front must be busier: the gap between their openings
     // shortens with the wave so the pressure curve stays where the ladder had it
     this.gapBase = Math.max(0.34, 0.93 - (this.wave - 1) * 0.11);
@@ -1501,6 +1502,14 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.enemies = this.enemies.filter(e => !(e.dead && e.dying > 1.6));
   };
 
+  // Restart takes two taps. The first arms it for 2.2 s and the panel says so; the second spends
+  // it. A thumb that lands on the wrong button at the end of a run cannot throw the run away.
+  Engine.prototype.tapRestart = function () {
+    if (this.quitConfirm > 0) { this.quitConfirm = 0; return true; }
+    this.quitConfirm = 2.2;
+    return false;
+  };
+
   Engine.prototype.bossSlam = function (e) {
     const p = this.player;
     e.state = 'wind'; e.t = 0; e.token = false;
@@ -1609,6 +1618,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
 
   /* ---------------- main step ---------------- */
   Engine.prototype.step = function (dt) {
+    if (this.quitConfirm > 0) this.quitConfirm = Math.max(0, this.quitConfirm - dt);
     if (this.state === 'dying') {
       const p = this.player;
       this.dyingT -= dt;
@@ -3661,8 +3671,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     block: { x: 214, y: 712, r: 36, label: 'صد' },
     pause: { x: 334, y: 108, r: 15 },
     pauseResume: { x: 180, y: 392, r: 26 },   // half of the drawn button, so the hit zones never overlap
-    pauseQuit: { x: 180, y: 465, r: 21 },
-    mute: { x: 180, y: 520, r: 22 }
+    mute: { x: 180, y: 466, r: 22 }
   };
   FM.UI = UI;
 
@@ -4157,19 +4166,16 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.fillStyle = b1; rr(ctx, 80, 366, 200, 52, 26); ctx.fill();
     ctx.strokeStyle = '#3a1608'; ctx.lineWidth = 4; ctx.stroke();
     txt(ctx, 'كمّل', 180, 393, { size: 22, weight: 900, color: '#3a1208' });
-    // the secondary action is quieter by COLOUR, not by transparency: a see-through button lets the
-    // fight walk through it, and a button you can see through reads as a label, not a button
-    ctx.fillStyle = '#241821'; rr(ctx, 96, 444, 168, 42, 21); ctx.fill();
-    ctx.strokeStyle = 'rgba(242,193,78,0.55)'; ctx.lineWidth = 1.6; ctx.stroke();
-    txt(ctx, 'من الأول', 180, 466, { size: 15, weight: 900, color: '#ffe9c9' });
-    // sound on/off: the same shape as the restart button, so the panel stays one column of choices
+    // There is no restart on this screen. «كمّل» and «من الأول» used to sit 73 px apart - a thumb
+    // width - and the second one throws the run away. A pause screen has one job: get you back into
+    // the fight you were in. The only other control is the sound switch, which cannot lose anything.
     const on = !!(FM.Sfx && FM.Sfx.on);
-    ctx.fillStyle = '#241821'; rr(ctx, 96, 498, 168, 44, 22); ctx.fill();
+    ctx.fillStyle = '#241821'; rr(ctx, 96, 444, 168, 44, 22); ctx.fill();
     ctx.strokeStyle = on ? 'rgba(242,193,78,0.55)' : 'rgba(255,255,255,0.28)'; ctx.lineWidth = 1.6; ctx.stroke();
-    txt(ctx, on ? 'الصوت شغال' : 'الصوت مقفول', 196, 520, { size: 14, weight: 900, color: on ? '#ffe9c9' : 'rgba(255,230,200,0.72)' });
+    txt(ctx, on ? 'الصوت شغال' : 'الصوت مقفول', 196, 466, { size: 14, weight: 900, color: on ? '#ffe9c9' : 'rgba(255,230,200,0.72)' });
     // a tiny speaker, so the state reads without the words
     ctx.save();
-    ctx.translate(126, 520);
+    ctx.translate(126, 466);
     ctx.fillStyle = on ? '#ffd166' : 'rgba(255,230,200,0.5)';
     ctx.beginPath(); ctx.moveTo(-8, -4); ctx.lineTo(-3, -4); ctx.lineTo(3, -9); ctx.lineTo(3, 9); ctx.lineTo(-3, 4); ctx.lineTo(-8, 4); ctx.closePath(); ctx.fill();
     if (on) {
@@ -4700,7 +4706,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.strokeStyle = '#3a1608'; ctx.lineWidth = 4; ctx.stroke();
     txt(ctx, 'كمّل بلا نهاية', 180, 417, { size: 20, weight: 900, color: '#3a1208' });
     ctx.fillStyle = 'rgba(255,255,255,0.1)'; rr(ctx, 92, 458, 176, 40, 20); ctx.fill();
-    txt(ctx, 'من الأول', 180, 479, { size: 15, weight: 900, color: '#ffe9c9' });
+    // restarting from here takes two taps: the first arms it and says so, the second one does it.
+    // This panel is one thumb away from the continue button, and it is the last thing standing
+    // between a mis-tap and a thrown-away run.
+    const armed = g.quitConfirm > 0;
+    if (armed) { ctx.fillStyle = 'rgba(160,40,40,0.55)'; rr(ctx, 92, 458, 176, 40, 20); ctx.fill(); }
+    txt(ctx, armed ? 'متأكد؟ اضغط تاني' : 'من الأول', 180, 479, { size: 15, weight: 900, color: armed ? '#ffd9d9' : '#ffe9c9' });
     ctx.restore();
   };
 
@@ -4830,10 +4841,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r127 · 20:52';
+  const BUILD = 'r128 · 21:12';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
+  FM.__renderer = R;
 
   const params = new URLSearchParams(location.search);
   const demo = params.get('demo') === '1';
@@ -4841,6 +4853,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   const fast = Math.max(0, Math.min(120, Number(params.get('fast') || 0) || 0));
 
   const g = new FM.Engine({ seed: demo ? Number(params.get('seed') || 7) : (Date.now() % 100000), bot: demo, hintDodge: !dodged() });
+  FM.__game = g;   // qa/check-pause-quit.js drives the live game, not a copy of it
   g.best = readBest();
   g.bestWave = readWave();
   FM.Sfx.on = !muted();      // the player's choice, remembered between runs
@@ -4908,7 +4921,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     }
     if (g.state === 'victory') {
       if (p.y > 380 && p.y < 448) { g.endless = true; g.state = 'play'; g.nextWave(); }
-      else if (p.y > 450 && p.y < 505) { g.endless = false; startRun(); }
+      else if (p.y > 450 && p.y < 505) { if (FM.LEGACY_QUIT || g.tapRestart()) { g.endless = false; startRun(); } return; }
       return;
     }
     if (g.state === 'upgrade') {
@@ -4921,7 +4934,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     }
     if (g.state === 'paused') {
       if (hit(UI.pauseResume, p.x, p.y, 18)) { g.resume(); return; }
-      if (hit(UI.pauseQuit, p.x, p.y, 14)) { startRun(); return; }
+      // LEGACY_QUIT restores the single-press restart for qa/check-pause-quit.js's control
+      if (FM.LEGACY_QUIT && hit({ x: 180, y: 465, r: 21 }, p.x, p.y, 14)) { startRun(); return; }
       if (hit(UI.mute, p.x, p.y, 10)) {
         FM.Sfx.on = !FM.Sfx.on; storeMuted(!FM.Sfx.on);
         if (FM.Sfx.on) FM.Sfx.startMusic(); else FM.Sfx.stopMusic();
@@ -4987,6 +5001,15 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   /* ---------------- keyboard ---------------- */
   const keys = {};
   const lastDir = { t: 0, k: '' };
+  // qa/check-pause-quit.js drives the real pointer handler rather than re-implementing its hit
+  // tests: one tap at a design coordinate, exactly what a thumb at that pixel does.
+  FM.__tap = function (x, y) {
+    const sc = (isFinite(R.scale) && R.scale > 0) ? R.scale : 1;
+    const ox = isFinite(R.ox) ? R.ox : 0, oy = isFinite(R.oy) ? R.oy : 0;
+    const ev = { pointerId: 91, clientX: ox + x * sc, clientY: oy + y * sc, preventDefault() {} };
+    onDown(ev); onUp(ev);
+  };
+
   window.addEventListener('keydown', e => {
     const k = e.key.toLowerCase();
     if (!keys[k]) {                      // a fresh press, not a held-key repeat
