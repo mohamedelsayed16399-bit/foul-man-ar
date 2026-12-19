@@ -396,3 +396,11 @@ up past the middle of the street left 0.12 of daylight and the step out was not 
 standing still, 24 after stepping out. His lane is now clamped to 0.16-0.40 and the lane test is
 0.10, so stepping out costs him the hit (24 in the lane, 0 after stepping out) and he still ends
 stunned against the wall. Found by arithmetic in qa/check-general.js, not by eye.
+
+## A timing check needs a second sample, not a smaller budget
+
+qa/check-perf.py went red inside a full gate run and green on its own twenty seconds later with the
+build untouched: it measures wall-clock draw time on a shared machine, and a busy machine is not a
+regression. It now measures again on the same build when the first sample is over budget, and prints
+that it did. The budget never moves - the retry is a second measurement, not a quieter test. Two
+over-budget samples in a row is a real regression and still fails.
