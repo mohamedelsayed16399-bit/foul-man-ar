@@ -319,6 +319,16 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.botLag = opts.botLag == null ? 0.25 : opts.botLag;
     this.botHist = [];
     this.botSeen = null;
+    // 'perfect' guards on the last 260ms of every wind-up and parries almost all of it.
+    // 'mid' is the player in the middle: he sees the same 250ms late, guards half the attacks,
+    // and guards early instead of timing it, so he eats chip instead of parrying.
+    this.botSkill = opts.botSkill || 'perfect';
+    this.botGuard = opts.botGuard == null ? 1 : opts.botGuard;   // share of attacks a 'mid' bot guards
+    // the bot's own coin, on its own stream: a skill setting must not reshuffle the street,
+    // or every guard rate is a different game and the sweep measures the seed, not the player
+    this.botRng = FM.mulberry32((this.seed ^ 0x9e3779b9) >>> 0);
+    this.botFlip = {};
+    this.botLast = {};
     this.state = 'title';
     this.time = 0;
     this.hitstop = 0;
@@ -1358,11 +1368,23 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     }
 
     // 2) is something about to land, judged on the delayed picture
+    const mid = this.botSkill === 'mid';
     let danger = null;
-    for (const e of seen.e) {
+    for (let i = 0; i < seen.e.length; i++) {
+      const e = seen.e[i];
+      if (mid) {
+        // one coin per attack, not per frame: he commits before he knows how it lands
+        if (e.state === 'wind' && this.botLast[i] !== 'wind') this.botFlip[i] = this.botRng() < this.botGuard;
+        this.botLast[i] = e.state;
+      }
       if (e.dead) continue;
       const dx = Math.abs(e.x - p.x), dz = Math.abs(e.z - p.z);
       if (dz > 0.22 || dx > e.range + 34) continue;
+      if (mid) {
+        if (!this.botFlip[i]) continue;                 // this one he decided to eat
+        if (e.state === 'wind' || e.state === 'act') { danger = e; break; }   // guard up early, no timing
+        continue;
+      }
       if (e.state === 'act') { danger = e; break; }
       if (e.state === 'wind' && e.wind) {
         const left = e.wind - e.t;
@@ -3513,7 +3535,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r70 · 13:54';
+  const BUILD = 'r71 · 14:00';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
