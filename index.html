@@ -464,10 +464,14 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     // and guards early instead of timing it, so he eats chip instead of parrying.
     this.botSkill = opts.botSkill || 'perfect';
     this.botGuard = opts.botGuard == null ? 1 : opts.botGuard;   // share of attacks a 'mid' bot guards
+    // a player who never raises his guard still steps out of the way: the no-guard harness was
+    // walking into every punch and calling it balance. this is the share of attacks he dodges.
+    this.botDodge = opts.botDodge == null ? 0 : opts.botDodge;
     // the bot's own coin, on its own stream: a skill setting must not reshuffle the street,
     // or every guard rate is a different game and the sweep measures the seed, not the player
     this.botRng = FM.mulberry32((this.seed ^ 0x9e3779b9) >>> 0);
     this.botFlip = {};
+    this.botFlipD = {};
     this.botLast = {};
     this.botGuardHold = 0;
     this.botHold = 0;      // how long he has been defending without throwing anything
@@ -1838,13 +1842,16 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
 
     // 2) is something about to land, judged on the delayed picture
     const mid = this.botSkill === 'mid';
-    let danger = null, incoming = false;
+    let danger = null, incoming = false, dodgeAt = null;
     if (this.botGuardHold > 0) this.botGuardHold -= dt;
     for (let i = 0; i < seen.e.length; i++) {
       const e = seen.e[i];
       if (mid) {
         // one coin per attack, not per frame: he commits before he knows how it lands
-        if (e.state === 'wind' && this.botLast[i] !== 'wind') this.botFlip[i] = this.botRng() < this.botGuard;
+        if (e.state === 'wind' && this.botLast[i] !== 'wind') {
+          this.botFlip[i] = this.botRng() < this.botGuard;
+          this.botFlipD[i] = this.botDodge > 0 && this.botRng() < this.botDodge;
+        }
         this.botLast[i] = e.state;
       }
       if (e.dead) continue;
@@ -1854,7 +1861,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       const dx = Math.abs(e.x - p.x), dz = Math.abs(e.z - p.z);
       if (dz > 0.22 || dx > e.range + 34) continue;
       if (mid) {
-        if (!this.botFlip[i]) continue;                 // this one he decided to eat
+        if (!this.botFlip[i]) {
+          // he is not guarding this one; if he chose to move, that is a dodge, not a free hit
+          const soon = e.state === 'act' || (e.state === 'wind' && e.wind && (e.wind - e.t) < PSTAT.dodgeTime + 0.04 + this.botLag);
+          if (this.botFlipD[i] && soon && dx < e.range + 26 && dz < 0.22) { dodgeAt = e; break; }
+          continue;                                     // this one he decided to eat
+        }
         if (e.state === 'wind' || e.state === 'act') { danger = e; break; }   // guard up early, no timing
         continue;
       }
@@ -1873,6 +1885,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         if (Math.abs(pr.x - p.x) < 64 && Math.abs(pr.z - p.z) < 0.2) { danger = pr; break; }
       }
     }
+    // the no-guard player steps out of what he decided not to block
+    if (dodgeAt) { if (this.tryDodge(sign(p.x - dodgeAt.x) || 1, 0)) return; }
     // the slam is telegraphed for 0.85s and hits for 20: a good player steps out of it, he does
     // not guard it. the dodge is the same call the scripted input channel makes
     if (!mid && danger && danger.isEnemy && danger.wind >= 0.7 && (danger.wind - danger.t) < 0.34) {
@@ -4949,7 +4963,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r141 · 23:52';
+  const BUILD = 'r142 · 00:01';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
