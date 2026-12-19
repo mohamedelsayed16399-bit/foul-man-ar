@@ -78,7 +78,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     parryWindow: 0.16,
     iframes: 0.55,
     dodgeIframes: 0.34,
-    dodgeTime: 0.3
+    dodgeTime: 0.3,
+    buf: 0.18           // how long a tap is remembered when the hero cannot act yet
   };
 
   const ENEMY = {
@@ -294,7 +295,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.punch = 0;
     this.slowmo = 0;
     this.flashScreen = 0;
-    this.input = { x: 0, z: 0, punch: false, heavy: false, block: false };
+    this.input = { x: 0, z: 0, punch: false, heavy: false, block: false, tapPunch: false, tapHeavy: false };
     this.prev = { punch: false, heavy: false, block: false };
     this.player = makePlayer();
     this.enemies = [];
@@ -333,7 +334,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       kind: 'player', x: 180, z: 0.62, face: 1,
       hp: PSTAT.hp, maxHp: PSTAT.hp,
       state: 'idle', t: 0, animT: 0, walkPhase: 0,
-      atk: null, chain: 0, queued: false,
+      atk: null, chain: 0, bufPunch: 0, bufHeavy: 0,
       blockHold: false, blockT: 0, parry: 0,
       energy: 40, maxEnergy: 100, chargeReady: false, chargeFlash: 0,
       iframes: 0, flash: 0, hurtT: 0,
@@ -607,7 +608,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.combo = 0;
     p.flash = 0.2;
     p.iframes = PSTAT.iframes;
-    p.state = 'hurt'; p.t = 0; p.atk = null; p.queued = false;
+    p.state = 'hurt'; p.t = 0; p.atk = null;
     p.kbx = sign(p.x - fromX) * 130;
     this.hurtDir = sign(p.x - fromX) || 1;
     this.hurtT = 0.42;
@@ -646,7 +647,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     if (best) p.face = best.x >= p.x ? 1 : -1;
     if (p.state === 'idle' || p.state === 'walk' || (p.state === 'attack' && p.chain >= 1 && p.atk && p.atk.phase === 'rec' && p.atk.t > p.atk.spec.rec * 0.4)) {
       const maxChain = COMBO.length + p.chainBonus;
-      if (p.state === 'attack' && p.chain < maxChain) { p.queued = true; return; }
+      if (p.state === 'attack' && p.chain < maxChain) { p.bufPunch = PSTAT.buf; return; }
       p.state = 'attack';
       p.chain = 0;
       p.atk = { spec: COMBO[0], phase: 'wind', t: 0, hit: false, idx: 0 };
@@ -724,8 +725,18 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
 
     const inp = this.input;
     let ix = inp.x, iz = inp.z;
-    const punchPressed = inp.punch && !this.prev.punch;
-    const heavyPressed = inp.heavy && !this.prev.heavy;
+    // a tap that lands between two frames (or during a hitstop) is still a tap: the pointer layer
+    // latches it, and the latch is spent here on the first frame that can act on it
+    const punchPressed = (inp.punch && !this.prev.punch) || !!inp.tapPunch;
+    const heavyPressed = (inp.heavy && !this.prev.heavy) || !!inp.tapHeavy;
+    inp.tapPunch = false; inp.tapHeavy = false;
+
+    // input memory: a punch tapped mid-swing used to be thrown away unless the finger was still
+    // down at the exact recovery frame, which reads as the game ignoring you. keep it for a moment.
+    if (p.bufPunch > 0) p.bufPunch = Math.max(0, p.bufPunch - dt);
+    if (p.bufHeavy > 0) p.bufHeavy = Math.max(0, p.bufHeavy - dt);
+    if (punchPressed) p.bufPunch = PSTAT.buf;
+    if (heavyPressed) p.bufHeavy = PSTAT.buf;
 
     if (p.state === 'hurt') {
       p.t += dt;
@@ -756,7 +767,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       }
       if (best && bd < 120) p.face = sign(best.x - p.x) || p.face;
       p.vx = 0;
-      if (heavyPressed) this.pressHeavy();
+      if (heavyPressed || p.bufHeavy > 0) { p.bufHeavy = 0; this.pressHeavy(); }
       else if (punchPressed) { /* blocked */ }
       this.prev.punch = inp.punch; this.prev.heavy = inp.heavy; this.prev.block = inp.block;
       return;
@@ -775,12 +786,13 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         if (!a.hit && a.t >= a.spec.act * 0.3) { this.resolvePlayerHit(a); a.hit = true; }
         if (a.t >= a.spec.act) { a.phase = 'rec'; a.t = 0; }
       } else if (a.phase === 'rec') {
-        if (inp.punch && p.state === 'attack' && a.t > a.spec.rec * 0.35) {
+        if ((inp.punch || p.bufPunch > 0) && p.state === 'attack' && a.t > a.spec.rec * 0.35) {
           const maxChain = COMBO.length + p.chainBonus;
           if (p.chain + 1 < maxChain) {
             p.chain++;
             const spec = COMBO[Math.min(p.chain, COMBO.length - 1)];
             p.atk = { spec, phase: 'wind', t: 0, hit: false, idx: p.chain };
+            p.bufPunch = 0;
             Sfx.whoosh();
             this.prev.punch = inp.punch; this.prev.heavy = inp.heavy; this.prev.block = inp.block;
             return;
@@ -811,8 +823,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     p.state = moved ? 'walk' : 'idle';
     p.bob = moved ? Math.sin(p.walkPhase) * 2.2 : Math.sin(p.animT * 2) * 1.1;
 
-    if (punchPressed) this.pressStart();
-    if (heavyPressed) this.pressHeavy();
+    if (punchPressed || p.bufPunch > 0) { p.bufPunch = 0; this.pressStart(); }
+    if (heavyPressed || p.bufHeavy > 0) { p.bufHeavy = 0; this.pressHeavy(); }
 
     this.prev.punch = inp.punch; this.prev.heavy = inp.heavy; this.prev.block = inp.block;
   };
@@ -3000,7 +3012,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r36 · 06:26';
+  const BUILD = 'r37 · 06:57';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
@@ -3076,8 +3088,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     }
     if (g.state !== 'play') return;
 
-    if (hit(UI.punch, p.x, p.y, 10)) { g.btns.punch = true; pointers.get(e.pointerId).role = 'punch'; return; }
-    if (hit(UI.heavy, p.x, p.y, 10)) { g.btns.heavy = true; pointers.get(e.pointerId).role = 'heavy'; return; }
+    if (hit(UI.punch, p.x, p.y, 10)) { g.btns.punch = true; g.input.tapPunch = true; pointers.get(e.pointerId).role = 'punch'; return; }
+    if (hit(UI.heavy, p.x, p.y, 10)) { g.btns.heavy = true; g.input.tapHeavy = true; pointers.get(e.pointerId).role = 'heavy'; return; }
     if (hit(UI.block, p.x, p.y, 10)) { g.btns.block = true; pointers.get(e.pointerId).role = 'block'; return; }
     if (p.x < 190 && p.y > 560) {
       g.joy.active = true; g.joy.x = p.x; g.joy.y = p.y; g.joy.kx = 0; g.joy.ky = 0;
@@ -3125,6 +3137,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   /* ---------------- keyboard ---------------- */
   const keys = {};
   window.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    if (!keys[k]) {                      // a fresh press, not a held-key repeat
+      if (k === 'j' || k === 'z') g.input.tapPunch = true;
+      if (k === 'k' || k === 'x') g.input.tapHeavy = true;
+    }
     keys[e.key.toLowerCase()] = true;
     if (g.state === 'title' && (e.key === ' ' || e.key === 'Enter')) startRun();
     if (e.key === ' ') e.preventDefault();
