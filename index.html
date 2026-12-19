@@ -63,6 +63,15 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   /* ---------------------------------------------------------------- */
   /* tuning                                                            */
   /* ---------------------------------------------------------------- */
+  // a quick, long throw of the stick: what a thumb does when it wants to get out of the way.
+  // pure, so the rule can be tested without a pointer or a browser.
+  function flickDir(dx, dy, dt, mag) {
+    if (!(mag >= 0.62) || !(dt <= 0.20)) return null;
+    const len = Math.hypot(dx, dy);
+    if (len < 0.35) return null;
+    return { x: dx / len, z: dy / len };
+  }
+
   const COMBO = [
     { dmg: 8, range: 70, wind: 0.035, act: 0.07, rec: 0.13, kb: 90, hs: 0.05, zt: 0.20, sx: 1.0 },
     { dmg: 9, range: 72, wind: 0.03, act: 0.07, rec: 0.12, kb: 105, hs: 0.055, zt: 0.20, sx: 1.0 },
@@ -273,7 +282,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     Sfx[k] = function () { try { return f.apply(Sfx, arguments); } catch (err) { } };
   });
 
-  const FM = { W, H, ARENA_L, ARENA_R, clamp, lerp, sign, TAU, feetY, depthScale, COMBO, HEAVY, PSTAT, ENEMY, WAVES, UPGRADES, Sfx, mulberry32 };
+  const FM = { W, H, ARENA_L, ARENA_R, clamp, lerp, sign, TAU, feetY, depthScale, COMBO, HEAVY, PSTAT, ENEMY, WAVES, UPGRADES, Sfx, mulberry32, flickDir };
   global.FM = FM;
   if (typeof module !== 'undefined' && module.exports) module.exports = FM;
 
@@ -305,6 +314,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.state = 'title';
     this.time = 0;
     this.hitstop = 0;
+    this.dodgeCd = 0;
     this.shake = 0;
     this.punch = 0;
     this.slowmo = 0;
@@ -668,6 +678,29 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       p.x = clamp(p.x + p.face * 7, ARENA_L, ARENA_R);
       Sfx.whoosh();
     }
+  };
+
+  /* the dodge. the engine has had a dodge state, dodge iframes and a dodge timer since the first
+     build, and nothing ever set the state: a dead branch, with a comment saying the input layer
+     handled it. the input layer never did. this is the missing write path. */
+  Engine.prototype.tryDodge = function (dx, dz) {
+    const p = this.player;
+    if (p.dead || this.dodgeCd > 0) return false;
+    if (p.state !== 'idle' && p.state !== 'walk' && p.state !== 'block') return false;
+    const len = Math.hypot(dx, dz) || 1;
+    const ux = dx / len, uz = dz / len;
+    p.state = 'dodge'; p.t = 0;
+    p.dodgeVx = ux * 430; p.dodgeVz = uz * 1.9;
+    if (ux) p.face = sign(ux);
+    p.iframes = Math.max(p.iframes, PSTAT.dodgeIframes);
+    this.dodgeCd = 0.45;
+    this.rings.push({ x: p.x, y: feetY(p.z) - 8, r0: 8, r1: 30, life: 0.28, max: 0.28, w: 2.4, dodge: true });
+    for (let i = 0; i < 6; i++) {
+      this.sparks.push({ x: p.x - ux * 8, y: feetY(p.z) - 24 - (i % 3) * 14,
+        a: Math.PI + (i - 2.5) * 0.2, life: 0.22, max: 0.22, len: 11, w: 1.6 });
+    }
+    Sfx.whoosh();
+    return true;
   };
 
   Engine.prototype.pressHeavy = function () {
@@ -1147,6 +1180,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.tickFlash(dt);
     if (this.hurtT > 0) this.hurtT -= dt;
     if (this.attackGap > 0) this.attackGap -= d;
+    if (this.dodgeCd > 0) this.dodgeCd -= dt;
     this.tickBanner(dt);
 
     if (this.bot) this.applyBot(d);
@@ -1338,7 +1372,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     idle: P({}),
     walk: P({}),
     block: P({ lean: -0.05, aB: [0.95, 2.75], aF: [0.85, 2.65], lB: [-0.3, -0.16], lF: [0.3, 0.2] }),
-    hurt: P({ lean: -0.36, head: -0.25, aB: [-0.55, -0.9], aF: [-0.75, -1.1], lB: [-0.45, -0.6], lF: [0.4, 0.55] })
+    hurt: P({ lean: -0.36, head: -0.25, aB: [-0.55, -0.9], aF: [-0.75, -1.1], lB: [-0.45, -0.6], lF: [0.4, 0.55] }),
+    dodge: P({ lean: -0.3, head: -0.08, aB: [-0.45, -0.85], aF: [0.55, 1.15], lB: [-0.75, -0.55], lF: [0.65, 0.85] })
   };
 
   function attackPose(f) {
@@ -3115,7 +3150,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r41 · 08:18';
+  const BUILD = 'r42 · 08:26';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
@@ -3196,6 +3231,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     if (hit(UI.block, p.x, p.y, 10)) { g.btns.block = true; pointers.get(e.pointerId).role = 'block'; return; }
     if (p.x < 190 && p.y > 560) {
       g.joy.active = true; g.joy.x = p.x; g.joy.y = p.y; g.joy.kx = 0; g.joy.ky = 0;
+      g.joy.t0 = performance.now(); g.joy.flicked = false;
       pointers.get(e.pointerId).role = 'joy';
     }
   }
@@ -3209,6 +3245,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       const len = Math.hypot(dx, dy) || 1;
       const k = Math.min(1, len / (UI.joy.r - 10));
       g.joy.kx = (dx / len) * k; g.joy.ky = (dy / len) * k;
+      // one flick per touch: a fast long throw of the thumb is a dodge, a slow drag is a walk
+      if (!g.joy.flicked) {
+        const f = FM.flickDir(dx, dy, (performance.now() - g.joy.t0) / 1000, k);
+        if (f && g.tryDodge && g.tryDodge(f.x, f.z)) g.joy.flicked = true;
+      }
     } else if (rec.role === 'card') {
       const y = 232 + rec.card * 104;
       g.upgradePress = (p.y > y && p.y < y + 92) ? rec.card : -1;
@@ -3239,11 +3280,22 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
 
   /* ---------------- keyboard ---------------- */
   const keys = {};
+  const lastDir = { t: 0, k: '' };
   window.addEventListener('keydown', e => {
     const k = e.key.toLowerCase();
     if (!keys[k]) {                      // a fresh press, not a held-key repeat
       if (k === 'j' || k === 'z') g.input.tapPunch = true;
       if (k === 'k' || k === 'x') g.input.tapHeavy = true;
+      // double-tapping a direction key dodges, the way double-tapping a stick does
+      const dir = { arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0],
+                    arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1] }[k];
+      if (dir) {
+        const now = performance.now();
+        if (lastDir.k === k && now - lastDir.t < 260) {
+          if (g.tryDodge && g.tryDodge(dir[0], dir[1])) lastDir.t = 0;
+        }
+        lastDir.k = k; lastDir.t = now;
+      }
     }
     keys[e.key.toLowerCase()] = true;
     if (g.state === 'title' && (e.key === ' ' || e.key === 'Enter')) startRun();
