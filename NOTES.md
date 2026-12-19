@@ -64,7 +64,8 @@ Every check has a positive control that must fail when the fix is removed:
 | `check-record.js`  | a run that beats the record says so on the panel                  | `--norecord`   |
 | `check-botlag.js`  | the balance bot's eyes are 250ms behind its hands                  | lag set to 0   |
 | `check-midbot.js`  | there is a player in the middle, and the floor still bites        | `--noguard`    |
-| `check-audit.py`   | every screen at 360x800: nothing cut off, no label under 12px    | `--control`    |
+| `check-audit.py`   | every screen at 360x800: nothing cut off, no label under 12px, every line at 4.5:1, no two visible lines sharing space | `--control` |
+| `check-telegraph.js` | every enemy wind-up starts on screen (the "!" and the body)     | `--offscreen`  |
 | `check-opening.js` | the first 30 s: first enemy, first punch, first hit, first KO, dead air | the old 1.1 s / 0.35 s pacing runs automatically and must fail |
 | `check-perf.py`    | a frame at 360x800 dpr 2 draws inside the 16.7 ms budget                | the same draw at 4x the pixels must cost at least twice as much |
 
@@ -166,6 +167,13 @@ left it finishing at 9% health. The pacing stayed fast and the recovery moved in
 (`CLEAR_HEAL = 12`, with the number shown where the player is looking). Whenever something is about
 to be deleted because it looks like nothing, measure what it was holding up first.
 
+**And the rule underneath both of the above, because a wrong instrument lied three times in one
+day: before fixing anything, check that the tool is looking at the right thing, and that the number
+it printed is not the number of something else.** The logo measured 1.27:1 because the audit ignored
+its rim; the combo pill measured 2.2:1 because the ring sampled the street outside the plate; the
+mid-rung gate read luck because a 40% floor sat on a 38% truth. Each one reported a defect that was
+not there, and each would have sent the next person to fix the wrong file.
+
 ## Scorecard (r85)
 
 Six axes, out of ten. A ten needs a measurement behind it; a nine says what is missing; an axis
@@ -174,22 +182,36 @@ nobody measured says so instead of carrying a number.
 | axis | score | the evidence | what is missing |
 |---|---|---|---|
 | first thirty seconds | 9 | `check-opening.js` on 4 seeds, live and local: first enemy 0.35 s, first punch 0.85-0.93 s, first hit on the player 2.25-3.60 s, first KO 2.13-5.05 s, worst dead stretch 0.70 s, empty share 6.8-9.5%. Control (old pacing) breaks 8 bounds | all of it comes from the bot; nobody has measured a human's first thirty seconds, or what the thumbs feel on a real phone |
-| readability | 7 | `check-audit.py`: every screen at 360x800, nothing cut off, no label under 12px. Contrast and overlaps measured but not enforced | 8 contrast cases still open (the combo pills sit at 2.2-3.5:1, the title logo at 1.27:1) and 2 overlaps; the audit sees boxes, not paint order. Nothing measured on a real handset at arm's length |
+| readability | 9 | `check-audit.py`: every screen at 360x800, nothing cut off, no label under 12px, every line 4.5:1 or better (worst 5.06:1), no two visible lines sharing space - all four enforced, and paint order is recorded so an overlap is judged, not guessed | nothing measured on a real handset at arm's length, and the audit's screens are the ones it constructs: a state nobody wrote a frame for is not audited |
 | sound | 8 | `check-sound.py` measures all ten voices (peak, active RMS, duration, node count). `check-music-phase.js`: 48 notes on one 288.462 ms grid, worst bar error 0.000 ms, control drifts 65 ms by bar 4. `check-mute.js`: muted voices build zero nodes | phase is proven over 4 bars, not over the ~130 bars of a five-minute run; the mix has never been heard on a phone speaker, only measured on a software render |
 | performance | 8 | live: 60 fps held, render 0.7-0.8 ms, step 0-0.1 ms. `check-perf.py` at 360x800 dpr 2: 13.0 ms median draw with software raster, p95 14.4, control at 4x pixels 39.0. Load: one file, 276,800 bytes, 1 request, first paint 0.59 s, load 0.74 s | no measurement on a real phone GPU or a low-end Android; nothing on battery, heat or a long session |
 | stability | 8 | 200 campaigns + 50 endless runs (avg wave 6.0): 0 exceptions. `check-hash.py`: one seed draws one frame twice, and fails when the shake goes back on Math.random. `check-dupes.py`: 0 duplicate declarations. Live console: 0 errors over 12 s of play | no hours-long soak, no storage-quota test as the record grows, no offline-reload test |
-| fairness | 8 | every wave beaten by the bot set: perfect 83% of campaigns, mid 31%, never-guard 25%, masher 0% (dies at wave 3.25). `check-proj.js`: the slipper is drawn where it flies and hits nothing unseen. `check-slam.js`: the slam's drawn area is its hit area. Attackers are capped per wave, every wind-up carries a "!", and a guard never kills outright | no human playtest, and wave 6 is only measured through bots (43 s, 112 damage for the perfect bot); there is no check that every wind-up is on screen when it starts |
+| fairness | 8 | every wave beaten by the bot set: perfect 83% of campaigns, mid 31%, never-guard 25%, masher 0% (dies at wave 3.25). `check-proj.js`: the slipper is drawn where it flies and hits nothing unseen. `check-slam.js`: the slam's drawn area is its hit area. `check-telegraph.js`: 1183 wind-ups, none starts off screen. Attackers are capped per wave and a guard never kills outright | no human playtest, and wave 6 is only measured through bots (43 s, 112 damage for the perfect bot) |
 
-## Known, not a bug
+## What the audit had to learn before it could gate anything (r86)
 
-`check-audit.py` measures two things it cannot enforce, and both are printed with a `?`:
+The audit used to measure contrast and overlaps and then print them with a `?`. Both are enforced
+now, and getting there was three instrument fixes, each of which had made the number wrong:
 
-- **Contrast**: eight borderline cases, all of them geometry at glyph outlines and the combo pills.
-  The measured ratio is the honest number; the threshold sits under the glyph's own antialiasing.
-- **Overlap**: two real cases on the death and victory screens, where the "الموجة 2" HUD pill sits
-  under the panel. The audit can see that the two boxes share space, but not which one is painted
-  on top, so it cannot tell a line hidden under a panel (fine) from a line drawn over one (a bug).
-  It is reported, not gated. Making it a gate needs draw order recorded alongside the box.
+- **A background read from a 5px ring measures the plate's edge, not the plate.** The combo pill sat
+  on a near-opaque ground and still measured 2.2:1, because the ring landed on the street outside it.
+  The real defect underneath was separate: the pill faded to 45% opacity as its window closed, so the
+  number was faint exactly when the player looks to see whether the chain is alive. It fades to 80%
+  now and the shrink carries the message.
+- **Outlined text is read against its rim - but only a real rim.** Reading `lineWidth` at fillText
+  time made every line after the logo look like it had a 6px rim it never had (the values survive
+  between calls), and an outline the same colour as the fill is a fatter glyph, not a rim. An outline
+  counts only when the same string was stroked at the same spot immediately before, at 3px or more,
+  and its colour contrasts with the fill.
+- **Paint order is the call index.** `fillText` calls happen in draw order, so the sequence number
+  *is* the paint order for text; the same counter taken at `fill()` gives the plates. With that, an
+  overlap is a defect only when no opaque plate was painted over the earlier line. The two cases this
+  found were real: the wave banner was still up on the death and victory panels, so its pill ran
+  through the panel's own line. The banner no longer draws there.
+
+Enforced since r86: every line at 4.5:1 or better (worst on any screen now 5.06:1), no two visible
+lines sharing space, and `check-telegraph.js` proves every wind-up starts on screen - 1183 of them
+across 40 campaigns, none off canvas, and the control moves every one 400px off and catches all 1183.
 
 ## Build
 
