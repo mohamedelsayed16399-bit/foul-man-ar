@@ -394,7 +394,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
   // the wave ramp lives here and is exported: a check that keeps its own copy of these numbers
   // goes green on a build nobody ships
-  const WAVE_RAMP = { 4: 1.15, 5: 1.28, 6: 1.40 };
+  const WAVE_RAMP = { 4: 1.15, 5: 1.50, 6: 1.90 };
   FM.WAVE_RAMP = WAVE_RAMP;
 
   function makeEnemy(type, wave, rng) {
@@ -466,7 +466,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     // the cap on simultaneous attackers climbs with the wave: three is where a good player stops
     // being able to block everything, and a flat three through the campaign meant the last wave
     // before the boss hit no harder than the third
-    this.permits = this.wave <= 1 ? 1 : (this.wave <= 2 ? 2 : (this.wave <= 3 ? 3 : 4));
+    this.permits = this.wave <= 1 ? 1 : (this.wave <= 2 ? 2 : (this.wave <= 3 ? 3 : (this.wave <= 4 ? 4 : (this.wave === 5 ? 5 : 6))));
     this.gapBase = Math.max(0.4, 1.05 - (this.wave - 1) * 0.12);
     this.waveStart = this.time;
     this.stats.waves.push({ wave: this.wave, start: this.time, enemies: def.length });
@@ -669,10 +669,14 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         this.addParticles(p.x + p.face * 16, feetY(p.z) - 60, 14, '#9ef7c4', 1.3, 2.8);
         Sfx.parry();
         if (opts.source) { opts.source.state = 'stun'; opts.source.t = 0; opts.source.atk = null; opts.source.token = false; }
+        p.punishT = 0.9;   // the parry is not a reward, it is a window: hit him while he is stopped
         return;
       }
       const chip = Math.max(1, Math.round(dmg * 0.15));
       p.hp = Math.max(1, p.hp - chip);   // guarding never kills outright
+      // a guarded blow staggers him: without this, holding guard only stops 85% of the damage and
+      // costs the player his own attacks, so nobody would ever press it
+      if (opts.source && !opts.source.def.boss) { opts.source.state = 'stun'; opts.source.t = 0.65; opts.source.atk = null; opts.source.token = false; }
       this.stats.dmgTaken += chip;
       p.kbx = sign(p.x - fromX) * 30;
       this.addText(p.x, feetY(p.z) - 152, '-' + chip, '#9ad4ff', 13);
@@ -680,6 +684,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       if (p.hp <= 0) this.playerDies();
       return;
     }
+    if (opts.source && opts.source.atk && opts.source.atk.spec && opts.source.atk.spec.slam) this.stats.slamHits = (this.stats.slamHits || 0) + 1;
     p.hp -= dmg;
     if (this.log) this.log.push({ t: +this.time.toFixed(2), dmg, src: opts.source ? opts.source.type : 'proj', pst: p.state, face: p.face, fromX: Math.round(fromX), px: Math.round(p.x), pz: +p.z.toFixed(2), bT: +(p.blockT || 0).toFixed(2) });
     this.stats.dmgTaken += dmg;
@@ -1369,7 +1374,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
 
     // 2) is something about to land, judged on the delayed picture
     const mid = this.botSkill === 'mid';
-    let danger = null;
+    let danger = null, incoming = false;
     for (let i = 0; i < seen.e.length; i++) {
       const e = seen.e[i];
       if (mid) {
@@ -1385,16 +1390,25 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         if (e.state === 'wind' || e.state === 'act') { danger = e; break; }   // guard up early, no timing
         continue;
       }
+      if (!mid && (e.state === 'wind' || e.state === 'act')) incoming = true;
       if (e.state === 'act') { danger = e; break; }
       if (e.state === 'wind' && e.wind) {
+        // he presses guard so the block has been up for just under a parry window when the blow
+        // lands. the picture is botLag old, so the threshold carries that delay: without it the
+        // guard goes up a frame before the hit and parries by luck, not by timing
         const left = e.wind - e.t;
-        if (left < 0.26) { danger = e; break; }
+        if (left < PSTAT.parryWindow + p.parryBonus - 0.01 + this.botLag) { danger = e; break; }
       }
     }
     if (!danger) {
       for (const pr of seen.pr) {
         if (Math.abs(pr.x - p.x) < 64 && Math.abs(pr.z - p.z) < 0.2) { danger = pr; break; }
       }
+    }
+    // the slam is telegraphed for 0.85s and hits for 20: a good player steps out of it, he does
+    // not guard it. the dodge is the same call the scripted input channel makes
+    if (!mid && danger && danger.isEnemy && danger.wind >= 0.7 && (danger.wind - danger.t) < 0.34) {
+      if (this.tryDodge(sign(p.x - danger.x) || 1, 0)) return;
     }
     if (danger && (p.state === 'idle' || p.state === 'walk' || p.state === 'block')) {
       if (danger.isEnemy) p.face = sign(danger.x - p.x) || p.face;
@@ -1403,6 +1417,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     }
 
     if (!tgt) { if (Math.abs(p.x - 180) > 10) inp.x = sign(180 - p.x); return; }
+
+    // a punch that is already out cannot be turned into a guard, so the good player does not
+    // start one into a wind-up he can see: he waits the quarter second and hits after it
+    if (p.punishT > 0) p.punishT -= dt;
+    if (incoming && !(p.punishT > 0)) { if (tgt) p.face = sign(tgt.x - p.x) || p.face; return; }
 
     const dx = tgt.x - p.x, dz = tgt.z - p.z;
     const reach = COMBO[0].range - 6;
@@ -3535,7 +3554,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r71 · 14:00';
+  const BUILD = 'r72 · 14:09';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
