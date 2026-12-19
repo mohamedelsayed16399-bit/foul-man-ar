@@ -400,6 +400,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.botFlip = {};
     this.botLast = {};
     this.botGuardHold = 0;
+    this.botHold = 0;      // how long he has been defending without throwing anything
     this.state = 'title';
     this.time = 0;
     this.hitstop = 0;
@@ -808,7 +809,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         return;
       }
       const chip = Math.max(1, Math.round(dmg * 0.15));
-      p.hp = Math.max(1, p.hp - chip);   // guarding never kills outright
+      // guarding never kills outright - but a player already down to his last point does not become
+      // immortal by holding the button. At 1 hp the next guarded blow finishes him: otherwise a
+      // player can stand at the wall with block held forever, and the wave can neither end nor be
+      // lost. Measured on the live build: a bot at 1 hp held guard for five minutes straight.
+      p.hp = (p.hp <= 1 && !FM.guardNeverKills) ? 0 : Math.max(1, p.hp - chip);
       // a guarded blow staggers him: without this, holding guard only stops 85% of the damage and
       // costs the player his own attacks, so nobody would ever press it
       if (opts.source && !opts.source.def.boss) { opts.source.state = 'stun'; opts.source.t = 0.65; opts.source.atk = null; opts.source.token = false; }
@@ -1569,10 +1574,16 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     if (!mid && danger && danger.isEnemy && danger.wind >= 0.7 && (danger.wind - danger.t) < 0.34) {
       if (this.tryDodge(sign(p.x - danger.x) || 1, 0)) return;
     }
-    if (!mid && this.botGuardHold > 0) { inp.block = true; return; }
-    if (danger) {
+    // A human does not hold guard forever: with four men swinging there is always one inside the
+    // parry window, and a bot that guards every time stands there parrying until the clock runs out.
+    // Measured: a wave that never ended, 100 s of guard with the player on 27 hp and not one punch
+    // thrown. After a beat of pure defence he commits to a trade instead.
+    const mustAttack = !FM.botNeverCommits && this.botHold > 1.1;
+    if (!mid && this.botGuardHold > 0 && !mustAttack) { inp.block = true; this.botHold += dt; return; }
+    if (danger && !mustAttack) {
       if (danger.isEnemy) p.face = sign(danger.x - p.x) || p.face;
       inp.block = true;
+      this.botHold += dt;
       return;
     }
 
@@ -1581,12 +1592,13 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     // a punch that is already out cannot be turned into a guard, so the good player does not
     // start one into a wind-up he can see: he waits the quarter second and hits after it
     if (p.punishT > 0) p.punishT -= dt;
-    if (incoming && !(p.punishT > 0)) { if (tgt) p.face = sign(tgt.x - p.x) || p.face; return; }
+    if (incoming && !mustAttack && !(p.punishT > 0)) { if (tgt) p.face = sign(tgt.x - p.x) || p.face; return; }
 
     const dx = tgt.x - p.x, dz = tgt.z - p.z;
     const reach = COMBO[0].range - 6;
     if (Math.abs(dx) < reach && Math.abs(dz) < 0.13) {
       p.face = sign(dx) || p.face;
+      this.botHold = 0;
       if (p.energy >= p.heavyCost && this.rng() < 0.5) inp.heavy = true;
       else inp.punch = true;
       return;
@@ -3730,7 +3742,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r90 · 15:58';
+  const BUILD = 'r91 · 16:07';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
