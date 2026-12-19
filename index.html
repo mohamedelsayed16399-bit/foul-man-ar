@@ -3085,7 +3085,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
 
     // ---- controls ----
     const rows = [
-      ['عصاية التحكم', 'امشي في الحتة ولف حوالين العصابة'],
+      ['عصاية التحكم', 'امشي في الحتة · اسحب بسرعة = دودج'],
       ['ضرب', 'دوس ورا بعض = كومبو لحد ٤ ضربات'],
       ['قاضية', 'ضربة تقيلة بتوقّع الخصم — محتاجة طاقة'],
       ['صد', 'امسك الصد قبل الضربة = صد مثالي']
@@ -3200,6 +3200,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     txt(ctx, 'الحتة بقت بتاعتك', 180, 240, { size: 15, weight: 700, color: '#ffd9a8' });
     txt(ctx, String(g.score), 180, 306, { size: 52, weight: 900, color: '#ffe9a8', outline: 'rgba(20,20,10,0.9)', ow: 6 });
     txt(ctx, 'أعلى كومبو: ' + g.maxCombo + ' ضربة', 180, 344, { size: 13, weight: 700, color: 'rgba(255,230,200,0.8)' });
+    txt(ctx, 'أبعد موجة: ' + (g.bestWave || 0), 180, 366, { size: 12, weight: 700, color: 'rgba(255,220,180,0.8)' });
     const b1 = ctx.createLinearGradient(0, 390, 0, 442);
     b1.addColorStop(0, '#ffcf5a'); b1.addColorStop(1, '#d97a1e');
     ctx.fillStyle = b1; rr(ctx, 62, 390, 236, 52, 26); ctx.fill();
@@ -3332,7 +3333,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r50 · 11:27';
+  const BUILD = 'r51 · 11:32';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
