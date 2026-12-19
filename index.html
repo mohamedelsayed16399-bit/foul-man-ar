@@ -1736,7 +1736,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
           // wave 3, after the line about the second man has taught the player to guard.
           // FM.LEGACY_WAVE2 gives the r133 thrower back for qa/target-firstrun.js's control.
           if (this.wave === 2 && !this.endless && q.type === 'thrower' && !FM.LEGACY_WAVE2) {
-            en.def = Object.assign({}, en.def, { ranged: false, throwCd: 1e9 });
+            en.def = Object.assign({}, en.def, { ranged: false, throwCd: 1e9, range: 36 });
           }
           // The thrower is the one enemy a player who has not learned to guard cannot answer: he
           // throws from outside the player's reach. Measured on r133 with a bot that taps punch and
@@ -4914,7 +4914,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r136 · 23:27';
+  const BUILD = 'r137 · 23:29';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
