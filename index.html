@@ -2612,9 +2612,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
 
     // the light itself: bright at the top-left corner, and the bottom-right of the street in shade
     const lg = ctx.createLinearGradient(0, 0, W * 0.9, H * 0.85);
-    lg.addColorStop(0, 'rgba(255,238,200,0.26)');
+    lg.addColorStop(0, 'rgba(255,240,205,0.32)');
     lg.addColorStop(0.45, 'rgba(255,238,200,0.04)');
-    lg.addColorStop(1, 'rgba(10,6,16,0.22)');
+    lg.addColorStop(1, 'rgba(10,6,16,0.14)');
     ctx.save();
     ctx.globalCompositeOperation = 'overlay';
     ctx.fillStyle = lg; ctx.fillRect(0, 0, W, H);
@@ -2810,7 +2810,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.clip();
     const ao = ctx.createLinearGradient(0, 296, 0, 408);
     ao.addColorStop(0, 'rgba(0,0,0,0)');
-    ao.addColorStop(1, 'rgba(0,0,0,0.44)');
+    ao.addColorStop(1, 'rgba(0,0,0,0.34)');
     ctx.fillStyle = ao; ctx.fillRect(-10, 296, 382, 112);
     ctx.restore();
     const alleyG = ctx.createLinearGradient(0, 236, 0, 408);
@@ -4108,7 +4108,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r98 · 17:16';
+  const BUILD = 'r98 · 17:17';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
