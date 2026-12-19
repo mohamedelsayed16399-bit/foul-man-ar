@@ -12,7 +12,9 @@
   /* constants                                                         */
   /* ---------------------------------------------------------------- */
   const W = 360, H = 780;              // design resolution (portrait)
-  const ARENA_L = 78, ARENA_R = 282;   // walkable x range
+  const ARENA_L = 78, ARENA_R = 282;
+
+   // walkable x range
   const GROUND_TOP = 450, GROUND_BOT = 640; // feet-y for depth z=0..1
   const PLAYER_H = 130;
 
@@ -365,6 +367,26 @@
   const { W, H, clamp, lerp, sign, feetY, COMBO, HEAVY, PSTAT, ENEMY, WAVES, UPGRADES, Sfx } = FM;
   const ARENA_L = 78, ARENA_R = 282;
 
+  /* haptics: the event the ear hears, felt in the hand instead of only seen.
+     Android only - iOS Safari has no navigator.vibrate - so it is a bonus, never something the
+     game needs. It follows the mute switch (a player who turned the sound off does not want the
+     phone jumping either) and it is rate-limited, because five hits in half a second must read as
+     a flurry, not as one long buzz. */
+  const Buzz = {
+    last: -999, gap: 45,
+    can() { return typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function'; },
+    play(pattern) {
+      if (!Sfx.on || !this.can()) return false;
+      const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+      if (now - this.last < this.gap) return false;
+      this.last = now;
+      try { navigator.vibrate(pattern); } catch (e) { return false; }
+      return true;
+    },
+    reset() { this.last = -999; }
+  };
+
+
   function waveDef(n, rng) {
     if (n <= WAVES.length) return WAVES[n - 1].slice();
     const pool = ['thug', 'thug', 'saes', 'brute', 'thrower', 'dog', 'saes'];
@@ -518,6 +540,7 @@
     };
   }
   FM.Engine = Engine;
+  FM.Buzz = Buzz;
   FM.makePlayer = makePlayer;
   FM.makeEnemy = makeEnemy;
 
@@ -736,6 +759,8 @@
     }
     if (e.hp <= 0) this.killEnemy(e);
     Sfx.hit(opts.knockdown ? 1 : 0.6, opts.knockdown ? 'finish' : ((opts.hs || 0) >= 0.075 ? 'heavy' : 'light'));
+    // the hand gets the same three-way split the ear does: tick, thump, or a three-beat knockdown
+    Buzz.play(opts.knockdown ? [24, 16, 40] : ((opts.hs || 0) >= 0.075 ? 18 : 9));
     return dmg;
   };
 
@@ -848,6 +873,7 @@
     this.hurtT = 0.42;
     this.hitstop = Math.max(this.hitstop, 0.07);
     this.shake = Math.max(this.shake, 6);
+    Buzz.play(opts.proj ? 26 : 34);   // taking one is a longer buzz than landing one
     this.punch = Math.max(this.punch, 0.055);
     this.flashScreen = Math.max(this.flashScreen, 0.35);
     this.addParticles(p.x, feetY(p.z) - 58, 10, '#ff7a5c', 1.1, 2.6);
