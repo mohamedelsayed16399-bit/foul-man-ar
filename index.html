@@ -316,6 +316,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.hitstop = 0;
     this.dodgeCd = 0;
     this.script = null;      // set by a script, or by the page as window.__fm.input
+    this.hintDodge = opts.hintDodge !== false;   // the page passes false once the player has dodged
+    this.dodgeDone = false;
     this.shake = 0;
     this.punch = 0;
     this.slowmo = 0;
@@ -726,6 +728,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         a: Math.PI + (i - 2.5) * 0.2, life: 0.22, max: 0.22, len: 11, w: 1.6 });
     }
     Sfx.whoosh();
+    this.dodgeDone = true;    // the hint has done its job
     return true;
   };
 
@@ -2530,6 +2533,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     }
 
     this.drawProjectiles(g);
+    this.drawDodgeHint(g);
 
     // punch trail: a short bright streak behind the fist on every swing
     const pl = g.player;
@@ -2700,6 +2704,35 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       ctx.restore();
     }
     this.projDraws = out;
+  };
+
+  /* The dodge had no way to be discovered: it is a flick of the stick, and nothing on screen ever
+     said so. This is the one line that teaches it - shown on the first wave only, until the player
+     dodges once, and never again after that (the page remembers). */
+  Renderer.prototype.drawDodgeHint = function (g) {
+    this.hintDraws = [];
+    if (!g.hintDodge || g.dodgeDone) return;
+    if (g.state !== 'play' || g.wave !== 1) return;
+    const ctx = this.ctx;
+    const jx = 88, jy = 690;                       // the stick's own home on a 360 x 800 screen
+    const pulse = 0.5 + 0.5 * Math.sin(this.t * 3.4);
+    this.hintDraws.push({ x: jx, y: jy, text: 'اسحب بسرعة للدودج', pulse: pulse });
+    ctx.save();
+    ctx.globalAlpha = 0.30 + 0.35 * pulse;
+    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.arc(jx, jy, 46 + pulse * 10, 0, TAU); ctx.stroke();
+    ctx.globalAlpha = 0.55 + 0.35 * pulse;
+    ctx.fillStyle = '#ffd166';
+    for (const dir of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(jx + dir * (58 + pulse * 8), jy);
+      ctx.lineTo(jx + dir * (46 + pulse * 8), jy - 6);
+      ctx.lineTo(jx + dir * (46 + pulse * 8), jy + 6);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.globalAlpha = 0.9;
+    txt(ctx, 'اسحب بسرعة للدودج', jx + 74, jy + 4, { size: 12, weight: 800, color: '#ffe9a8', outline: 'rgba(30,10,10,0.9)', ow: 3, align: 'left' });
+    ctx.restore();
   };
 
   /* ---------------- hud ---------------- */
@@ -3172,12 +3205,18 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   function readBest() {
     try { return Number(localStorage.getItem('foulman.best') || 0) || 0; } catch (e) { return 0; }
   }
+  function dodged() {
+    try { return localStorage.getItem('foulman.dodged') === '1'; } catch (e) { return false; }
+  }
+  function rememberDodge() {
+    try { localStorage.setItem('foulman.dodged', '1'); } catch (e) { }
+  }
   function storeBest(v) {
     try { localStorage.setItem('foulman.best', String(v)); } catch (e) { }
   }
 
   'use strict';
-  const BUILD = 'r43 · 08:29';
+  const BUILD = 'r44 · 08:56';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
@@ -3187,7 +3226,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   const startWave = Math.max(1, Math.min(12, parseInt(params.get('wave') || '1', 10) || 1));
   const fast = Math.max(0, Math.min(120, Number(params.get('fast') || 0) || 0));
 
-  const g = new FM.Engine({ seed: demo ? Number(params.get('seed') || 7) : (Date.now() % 100000), bot: demo });
+  const g = new FM.Engine({ seed: demo ? Number(params.get('seed') || 7) : (Date.now() % 100000), bot: demo, hintDodge: !dodged() });
   g.best = readBest();
   g.joy = { x: FM.UI.joy.x, y: FM.UI.joy.y, active: false, kx: 0, ky: 0 };
   g.btns = { punch: false, heavy: false, block: false };
@@ -3212,6 +3251,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   function startRun() {
     FM.Sfx.init();
     g.start();
+    g.hintDodge = !dodged();
     g.best = Math.max(g.best, readBest());
     if (startWave > 1) {
       g.wave = startWave - 1;
@@ -3379,6 +3419,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     if (acc > STEP * 6) acc = 0;
     if (g.state === 'gameover' || g.state === 'victory' || g.state === 'dying') saveBest();
     if (g.wave !== lastWave) { lastWave = g.wave; if (g.score > 0) persistBest(Math.max(g.best, g.score)); }
+    if (g.dodgeDone) rememberDodge();     // the dodge hint is never shown again after the first one
     const t1 = performance.now();
     R.render(g, dt);
     const t2 = performance.now();
