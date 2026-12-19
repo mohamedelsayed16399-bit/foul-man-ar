@@ -2097,10 +2097,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.save();
     ctx.translate(f.x + f.face * 13 * s, feetY(f.z) - (f.def && f.def.h ? f.def.h : 130) * 0.46 * s);
     ctx.scale(s, s);
-    ctx.rotate(f.face * (0.55 - sw));
-    ctx.fillStyle = '#c99a55'; rr(ctx, -4, -20, 5.2, 42, 2.4); ctx.fill();
+    ctx.rotate(f.face * (0.30 - sw));
+    // it runs up out of his fist, so it reads as a cane he is holding and not a plank in his pocket
+    ctx.fillStyle = '#c99a55'; rr(ctx, -2.4, -46, 5.4, 50, 2.6); ctx.fill();
     ctx.strokeStyle = '#5e3f1f'; ctx.lineWidth = 1.6; ctx.stroke();
-    ctx.fillStyle = '#8a5f2c'; rr(ctx, -4.4, -23, 6, 7, 2); ctx.fill();
+    ctx.fillStyle = '#8a5f2c'; rr(ctx, -2.9, -50, 6.4, 8, 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(40,22,12,0.7)'; ctx.lineWidth = 1.3; ctx.stroke();
     ctx.restore();
   }
 
@@ -4464,7 +4466,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r107 · 19:28';
+  const BUILD = 'r108 · 19:31';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
