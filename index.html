@@ -395,7 +395,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
   // the wave ramp lives here and is exported: a check that keeps its own copy of these numbers
   // goes green on a build nobody ships
-  const ROCK_HURT = 0.55;   // how long a thrown rock folds the player up
+  const ROCK_HURT = 0.70;   // past the 0.55 iframes: he is still folded up when the next blow comes   // how long a thrown rock folds the player up
   const WAVE_RAMP = { 4: 1.15, 5: 1.75, 6: 1.90 };
   FM.WAVE_RAMP = WAVE_RAMP;
 
@@ -3584,7 +3584,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r76 · 14:26';
+  const BUILD = 'r77 · 14:30';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
