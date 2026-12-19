@@ -460,6 +460,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   // goes green on a build nobody ships
   const ROCK_HURT = 0.70;   // past the 0.55 iframes: he is still folded up when the next blow comes   // how long a thrown rock folds the player up
   const WAVE_RAMP = { 4: 1.15, 5: 1.75, 6: 1.90 };
+  const CLEAR_HEAL = 12;   // health handed back when a wave falls, in place of the walk that used to be there
   FM.WAVE_RAMP = WAVE_RAMP;
 
   function makeEnemy(type, wave, rng) {
@@ -521,10 +522,19 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
 
   Engine.prototype.nextWave = function () {
     this.wave++;
+    // both numbers are fields, not literals: check-opening.js flips them back to the old
+    // 1.1 s / 0.35 s and the check must fail. A check that cannot be made to fail proves nothing.
+    if (this.clearDelay === undefined) this.clearDelay = 0.55;
+    if (this.spawnLead === undefined) this.spawnLead = 0.12;
     if (this.wave > this.bestWave) this.bestWave = this.wave;
     this.spawnN = 0;
     const def = waveDef(this.wave, this.rng);
-    this.waveQueue = def.map((type, i) => ({ type, delay: (this.wave >= 6 ? 8.0 : 0.35) + i * (this.wave >= 5 ? 1.05 : 0.85) }));
+    // the street sits empty while the banner talks: measured on the live build, 1.45 s of dead air
+    // after every wave (1.1 s of clear phase plus the first spawn's 0.35 s delay). The opening beat of
+    // a wave is now 0.12 s after the banner, and wave 1 keeps the longer 0.35 s so the run does not
+    // start mid-swing. The delay lives here so the whole line-up still walks in on one schedule.
+    const lead = this.wave === 1 ? 0.35 : this.spawnLead;
+    this.waveQueue = def.map((type, i) => ({ type, delay: (this.wave >= 6 ? 8.0 : lead) + i * (this.wave >= 5 ? 1.05 : 0.85) }));
     this.waveTimer = 0;
     this.wavePhase = 'spawn';
     this.hurtT = 0; this.hurtDir = 1;
@@ -544,15 +554,17 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     if (bossWave) Sfx.horn();
   };
 
-  Engine.prototype.showBanner = function (text, color) {
+  Engine.prototype.showBanner = function (text, color, dur) {
+    const d = dur || 1.9;
     // banners queue instead of cutting each other off: "wave cleared" then "wave 4"
     if (this.bannerT > 0.3 && this.banner && this.banner.text !== text) {
       this.bannerQueue = this.bannerQueue || [];
-      if (this.bannerQueue.length < 3) this.bannerQueue.push({ text, color: color || '#fff' });
+      if (this.bannerQueue.length < 3) this.bannerQueue.push({ text, color: color || '#fff', dur: d });
       return;
     }
     this.banner = { text, color: color || '#fff' };
-    this.bannerT = 1.9;
+    this.bannerT = d;
+    this.bannerMax = d;   // the fade normalises against this banner's own length, not a fixed 1.9 s
   };
 
   Engine.prototype.tickBanner = function (dt) {
@@ -560,7 +572,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     if (this.bannerQueue && this.bannerQueue.length) {
       const nx = this.bannerQueue.shift();
       this.banner = { text: nx.text, color: nx.color };
-      this.bannerT = 1.9;
+      this.bannerT = nx.dur || 1.9;
+      this.bannerMax = nx.dur || 1.9;
     }
   };
 
@@ -575,7 +588,18 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.addText(this.player.x, feetY(this.player.z) - 58, '+' + bonus, '#ffe27a', 20);
     const bonusText = this.texts[this.texts.length - 1];
     if (bonusText) { bonusText.life = 1.6; bonusText.max = 1.6; bonusText.vy = -16; }   // a reward lingers longer than a hit number
-    this.showBanner('خلصت الموجة ' + this.wave, '#8ef0a4');
+    // the clear banner is a beat, not a scene: it used to hold 1.9 s over an empty street
+    // the breather between waves used to be 1.45 s of walking, and a mid player spent it crossing the
+    // street to a pickup. The gap is 0.70 s now, so the recovery is handed over instead of walked to:
+    // without this the middle rung ended campaigns at 9% health and lost six of them in twenty.
+    const heal = Math.min(CLEAR_HEAL, this.player.maxHp - this.player.hp);
+    if (heal > 0) {
+      this.player.hp += heal;
+      this.addText(this.player.x, feetY(this.player.z) - 76, '+' + heal + ' صحة', '#8ef0a4', 15);
+      const t = this.texts[this.texts.length - 1];
+      if (t) { t.life = 1.5; t.max = 1.5; }
+    }
+    this.showBanner('خلصت الموجة ' + this.wave, '#8ef0a4', 0.85);
   };
 
   Engine.prototype.offerUpgrades = function () {
@@ -1420,7 +1444,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       if (!pending && !alive) this.waveCleared();
     } else if (this.wavePhase === 'clear') {
       this.waveTimer += dt;
-      if (this.waveTimer > 1.1) {
+      if (this.waveTimer > this.clearDelay) {
         this.wavePhase = 'idle';
         if (this.wave >= WAVES.length && !this.endless) { this.state = 'victory'; this.best = Math.max(this.best, this.score); return; }
         this.offerUpgrades();
@@ -3219,7 +3243,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   Renderer.prototype.drawBanner = function (g) {
     if (!g.bannerT || g.bannerT <= 0) return;
     const ctx = this.ctx;
-    const k = clamp(g.bannerT / 1.9, 0, 1);
+    const k = clamp(g.bannerT / (g.bannerMax || 1.9), 0, 1);
     const a = k > 0.85 ? (1 - k) / 0.15 : Math.min(1, k / 0.3);
     ctx.save();
     ctx.globalAlpha = clamp(a, 0, 1);
@@ -3648,7 +3672,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r84 · 15:05';
+  const BUILD = 'r85 · 15:18';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
