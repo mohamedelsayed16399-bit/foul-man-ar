@@ -450,13 +450,13 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     const cy = feetY(e.z) - (e.def.h || 126) * 0.52;
     this.rings.push({ x: e.x - p.face * 6, y: cy, r0: 5, r1: opts.knockdown ? 46 : 30, life: 0.24, max: 0.24, w: opts.knockdown ? 4 : 2.6 });
     for (let i = 0; i < (opts.knockdown ? 7 : 4); i++) {
-      this.sparks.push({ x: e.x - p.face * 4, y: cy, a: (this.rng() - 0.5) * 2.2 + (p.face > 0 ? 0 : Math.PI), life: 0.16, max: 0.16, len: 12 + this.rng() * 16, w: 2.6 });
+      this.sparks.push({ x: e.x - p.face * 4, y: cy, a: (this.rng() - 0.5) * 2.2 + (p.face > 0 ? 0 : Math.PI), life: 0.16, max: 0.16, len: 9 + this.rng() * 11, w: 2.0 });
     }
     if (opts.knockdown) this.slowmo = Math.max(this.slowmo, 0.16);
     this.shake = Math.max(this.shake, opts.knockdown ? 7 : 3.4);
     this.punch = Math.max(this.punch, opts.knockdown ? 0.10 : 0.045);
     const fy = feetY(e.z) - e.def.h * 0.55;
-    this.addParticles(e.x + p.face * -6, fy, opts.knockdown ? 16 : 8, crit ? '#ffe066' : '#fff2b0', opts.knockdown ? 1.5 : 1, 2.6);
+    this.addParticles(e.x + p.face * -6, fy, opts.knockdown ? 9 : 5, crit ? '#ffc61a' : '#ff9f2e', opts.knockdown ? 1.3 : 1, 1.5);
     this.addText(e.x, fy - 16, (crit ? '×2 ' : '') + dmg, crit ? '#ffe066' : '#ffffff', crit ? 19 : 15);
     Sfx.hit(opts.knockdown ? 1 : 0.6);
 
@@ -2069,15 +2069,15 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.globalCompositeOperation = 'lighter';
     for (const r of g.rings) {
       const k = 1 - r.life / r.max;
-      ctx.globalAlpha = (1 - k) * 0.9;
-      ctx.strokeStyle = '#fff6d8';
+      ctx.globalAlpha = (1 - k) * 0.62;
+      ctx.strokeStyle = '#ffd166';
       ctx.lineWidth = r.w * (1 - k * 0.6);
       ctx.beginPath(); ctx.arc(r.x, r.y, r.r0 + (r.r1 - r.r0) * k, 0, TAU); ctx.stroke();
     }
     for (const sp of g.sparks) {
       const k = sp.life / sp.max;
       ctx.globalAlpha = k;
-      ctx.strokeStyle = '#fffbe8';
+      ctx.strokeStyle = '#ffcf6b';
       ctx.lineWidth = sp.w * k;
       ctx.beginPath();
       ctx.moveTo(sp.x + Math.cos(sp.a) * 5, sp.y + Math.sin(sp.a) * 5);
@@ -2092,9 +2092,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       const p = g.player, a = p.atk, k = clamp(a.t / a.spec.act, 0, 1);
       const cy = feetY(p.z) - 52 * depthScale(p.z);
       ctx.save();
-      ctx.globalAlpha = 0.5 * (1 - k);
-      ctx.strokeStyle = a.spec.knockdown ? '#ffd166' : '#ffffff';
-      ctx.lineWidth = a.spec.knockdown ? 7 : 5;
+      ctx.globalAlpha = 0.34 * (1 - k);
+      ctx.strokeStyle = a.spec.knockdown ? '#ffbe3d' : '#ffe9b0';
+      ctx.lineWidth = a.spec.knockdown ? 5 : 3.6;
       ctx.beginPath();
       ctx.arc(p.x + p.face * 12, cy, (a.spec.range || 54) * 0.7, p.face > 0 ? -0.9 : Math.PI - 0.5, p.face > 0 ? 0.9 : Math.PI + 0.5);
       ctx.stroke();
