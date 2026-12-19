@@ -2707,31 +2707,29 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   };
 
   /* The dodge had no way to be discovered: it is a flick of the stick, and nothing on screen ever
-     said so. This is the one line that teaches it - shown on the first wave only, until the player
-     dodges once, and never again after that (the page remembers). */
+     said so. One line teaches it - on the first wave only, until the player dodges once, and never
+     again after that (the page remembers). It sits above the controls, never on them. */
   Renderer.prototype.drawDodgeHint = function (g) {
     this.hintDraws = [];
     if (!g.hintDodge || g.dodgeDone) return;
     if (g.state !== 'play' || g.wave !== 1) return;
     const ctx = this.ctx;
-    const jx = 88, jy = 690;                       // the stick's own home on a 360 x 800 screen
+    const jx = 78, jy = 700, jr = 58;            // the stick's own home on a 360 x 800 screen
     const pulse = 0.5 + 0.5 * Math.sin(this.t * 3.4);
     this.hintDraws.push({ x: jx, y: jy, text: 'اسحب بسرعة للدودج', pulse: pulse });
     ctx.save();
-    ctx.globalAlpha = 0.30 + 0.35 * pulse;
-    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.4;
-    ctx.beginPath(); ctx.arc(jx, jy, 46 + pulse * 10, 0, TAU); ctx.stroke();
-    ctx.globalAlpha = 0.55 + 0.35 * pulse;
-    ctx.fillStyle = '#ffd166';
-    for (const dir of [-1, 1]) {
-      ctx.beginPath();
-      ctx.moveTo(jx + dir * (58 + pulse * 8), jy);
-      ctx.lineTo(jx + dir * (46 + pulse * 8), jy - 6);
-      ctx.lineTo(jx + dir * (46 + pulse * 8), jy + 6);
-      ctx.closePath(); ctx.fill();
-    }
-    ctx.globalAlpha = 0.9;
-    txt(ctx, 'اسحب بسرعة للدودج', jx + 74, jy + 4, { size: 12, weight: 800, color: '#ffe9a8', outline: 'rgba(30,10,10,0.9)', ow: 3, align: 'left' });
+    // a ring breathing around the stick: this is the control the line is talking about
+    ctx.globalAlpha = 0.30 + 0.34 * pulse;
+    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.arc(jx, jy, jr + 6 + pulse * 7, 0, TAU); ctx.stroke();
+    // the line itself, in a pill above the controls so it never covers a button
+    const py = 566, pw = 190;
+    ctx.globalAlpha = 0.92;
+    ctx.fillStyle = 'rgba(10,6,12,0.88)';
+    rr(ctx, 180 - pw / 2, py - 14, pw, 28, 14); ctx.fill();
+    ctx.strokeStyle = 'rgba(242,193,78,' + (0.45 + 0.35 * pulse).toFixed(2) + ')'; ctx.lineWidth = 1.5;
+    ctx.stroke();
+    txt(ctx, 'اسحب بسرعة للدودج', 180, py + 1, { size: 12.5, weight: 800, color: '#ffe9a8' });
     ctx.restore();
   };
 
@@ -3216,7 +3214,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r44 · 08:56';
+  const BUILD = 'r44 · 08:59';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
