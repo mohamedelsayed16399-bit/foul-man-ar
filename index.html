@@ -1500,6 +1500,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
           const en = makeEnemy(q.type, this.wave, this.rng);
           this.spawnN = (this.spawnN || 0) + 1;
           en.side = (this.spawnN % 2 === 1) ? -1 : 1;
+          // a shirt off the same rack: four thugs in identical clothes read as one man copied, and
+          // the number is taken from the spawn counter, not from rng, so the balance stream is
+          // untouched. (Two of them used to be the same colour as the player's attacker in a pile.)
+          en.variant = this.spawnN % 4;
           en.zOff = ((this.spawnN >> 1) % 2 === 1 ? 0.13 : -0.13);
           this.enemies.push(en);
         }
@@ -1693,6 +1697,24 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     thrower: { skin: '#a97449', skin2: '#845430', shirt: '#2f6b52', shirt2: '#23503d', pants: '#3b3b46', pants2: '#2a2a33', shoe: '#d8d3c6', accent: '#f2b544', hair: '#1a1410', dark: '#141013' },
     boss: { skin: '#bb7f4e', skin2: '#925c33', shirt: '#a3242f', shirt2: '#7c1721', pants: '#3c3446', pants2: '#2b2533', shoe: '#242430', accent: '#f5c542', hair: '#12100f', dark: '#140e10' }
   };
+  // A few shirts per type, picked per enemy at spawn: four identical men around the player read as
+  // one man copied four times. Same muted palette family, so a street still reads as one gang.
+  // thug gets four so the four men a wave can put around you are four different shirts.
+  const VARIANTS = {
+    thug:    [['#a03844', '#7a2733'], ['#8f4a2a', '#6b341c'], ['#5c3a52', '#44293c'], ['#2f5f52', '#234a3f']],
+    saes:    [['#2e6fa8', '#1f527f'], ['#2f6f6a', '#20514d'], ['#4a4a86', '#353564']],
+    brute:   [['#5d3f7a', '#452c5c'], ['#6a3a3a', '#4d2828'], ['#3f5d3a', '#2c4429']],
+    thrower: [['#2f6b52', '#23503d'], ['#6a5330', '#4d3c22'], ['#3a5a7a', '#294158']],
+    dog:     [['#6b4a2a', '#523620'], ['#5a4a2a', '#43371f'], ['#4a3a2a', '#372b1f']],
+    boss:    [['#a3242f', '#7c1721']],
+    player:  [['#f6f1e6', '#d8d0bd']]
+  };
+  function withVariant(pal, type, variant) {
+    const set = VARIANTS[type];
+    if (!set || variant == null) return pal;
+    const pair = set[variant % set.length];
+    return Object.assign({}, pal, { shirt: pair[0], shirt2: pair[1] });
+  }
 
   /* ---------------- pose ----------------
      angle convention: 0 = pointing straight down, PI/2 = forward (+x), PI = up.
@@ -1906,7 +1928,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   function drawHuman(ctx, f, t, opts) {
     opts = opts || {};
     const type = f.type || 'player';
-    const pal = PAL[type] || PAL.thug;
+    const pal = withVariant(PAL[type] || PAL.thug, type, f.variant);
     const baseH = f.def ? f.def.h : 130;
     const s = depthScale(f.z) * (baseH / 100);
     let px = f.x;
@@ -3842,7 +3864,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r93 · 16:44';
+  const BUILD = 'r94 · 16:49';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
