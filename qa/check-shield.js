@@ -67,7 +67,14 @@ const hp3 = e.hp;
 const d4 = g.hitEnemy(e, 10, { kb: 60, hs: 0.04 });
 ok(d4 === 0 && e.hp === hp3, 'after the window the tray stopped blocking: dealt ' + d4);
 
-/* 5. and he can be walked round: a light hit from behind lands */
+/* 5. pressure opens it too: three blocked lights knock the tray aside for a beat, so a player with
+      no heavy energy can still get through instead of standing there forever */
+({ g, e } = scene(160, -1));
+let opened = 0;
+for (let i = 0; i < 3; i++) { FM.Buzz.reset(); g.hitEnemy(e, 8, { kb: 40, hs: 0.03 }); if (e.shieldDown > 0) opened = i + 1; }
+ok(opened === 3, 'three blocked punches did not knock the tray aside (opened at ' + opened + ')');
+
+/* 6. and he can be walked round: a light hit from behind lands */
 ({ g, e } = scene(210, -1));                       // player on his right, he faces left: from behind
 const hp4 = e.hp;
 const d5 = g.hitEnemy(e, 10, { kb: 60, hs: 0.04 });
