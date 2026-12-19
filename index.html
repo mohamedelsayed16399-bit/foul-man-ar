@@ -2628,6 +2628,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   // they land, and '+15%' comes out '%15+' on one screen and '+15%' on another. One helper, used by
   // every signed number that sits next to Arabic.
   function txtLtr(ctx, s, x, y, o) {
+    // one switch for the audit's control: with it on, every isolated run collapses back into the
+    // Arabic line, and check-bidi.js --nosplit must fail on the cards and on the popups alike
+    if (FM.noSplit) return txt(ctx, s, x, y, o);
     o = o || {};
     ctx.save();
     ctx.font = (o.weight || 900) + ' ' + (o.size || 14) + 'px Cairo, system-ui, sans-serif';
@@ -2915,7 +2918,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       const a = clamp(tx.life / tx.max, 0, 1);
       // hold full contrast, then cut out fast: a damage number is never a faint ghost
       ctx.globalAlpha = a > 0.3 ? 1 : clamp(a / 0.3, 0, 1);
-      txt(ctx, tx.txt, tx.x, tx.y, { size: tx.size, weight: 900, color: tx.color, outline: 'rgba(18,4,8,0.96)', ow: 5.2 });
+      // a signed number is its own left-to-right run: inside an Arabic line the plus is a neutral
+      // character, so '+108' was coming out '108+' over the fighter's head on the live build
+      const signed = /^[+-]/.test(tx.txt);
+      if (signed) txtLtr(ctx, tx.txt, tx.x, tx.y, { size: tx.size, weight: 900, color: tx.color, align: 'center', outline: 'rgba(18,4,8,0.96)', ow: 5.2 });
+      else txt(ctx, tx.txt, tx.x, tx.y, { size: tx.size, weight: 900, color: tx.color, outline: 'rgba(18,4,8,0.96)', ow: 5.2 });
     }
     ctx.globalAlpha = 1;
   };
@@ -3677,7 +3684,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r86 · 15:32';
+  const BUILD = 'r86 · 15:37';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
