@@ -2748,21 +2748,27 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.hintDraws.push({ x: jx, y: jy, text: 'اسحب بسرعة للدودج', pulse: pulse });
     ctx.save();
     // a ring breathing AROUND the stick's own cream ring, thick and deep enough to read against it:
-    // a thin amber line on a cream line is two colours of the same stroke, which is no signal at all
+    // a thin amber line on a cream line is two colours of the same stroke, which is no signal at all.
+    // the stick sits 78 px from the left edge, so the ring is sized to stay whole at its widest
+    // breath: a circle that loses a slice to the screen edge reads as a bug, not as a ring.
+    const rMax = jr + 8 + 5;
     ctx.globalAlpha = 0.62 + 0.30 * pulse;
     ctx.strokeStyle = '#ff8f2e'; ctx.lineWidth = 4.5;
-    ctx.beginPath(); ctx.arc(jx, jy, jr + 13 + pulse * 7, 0, TAU); ctx.stroke();
-    // two chevrons outside the ring: the gesture, not just a highlight
+    ctx.beginPath(); ctx.arc(jx, jy, jr + 8 + pulse * 5, 0, TAU); ctx.stroke();
+    // two chevrons INSIDE the ring, pointing out along the gesture
     ctx.globalAlpha = 0.75 + 0.25 * pulse;
     ctx.fillStyle = '#ff8f2e';
+    const chev = [];
     for (const dir of [-1, 1]) {
-      const bx = jx + dir * (jr + 26 + pulse * 5);
+      const bx = jx + dir * (jr - 16);
+      chev.push(bx);
       ctx.beginPath();
-      ctx.moveTo(bx + dir * 8, jy);
-      ctx.lineTo(bx - dir * 4, jy - 9);
-      ctx.lineTo(bx - dir * 4, jy + 9);
+      ctx.moveTo(bx + dir * 9, jy);
+      ctx.lineTo(bx - dir * 5, jy - 8);
+      ctx.lineTo(bx - dir * 5, jy + 8);
       ctx.closePath(); ctx.fill();
     }
+    this.hintDraws[0].ring = { x: jx, y: jy, rMax: rMax, chev: chev };
     // the line itself, in a pill above the controls so it never covers a button
     const py = 566, pw = 190;
     ctx.globalAlpha = 0.92;
@@ -3322,7 +3328,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r49 · 10:56';
+  const BUILD = 'r50 · 11:20';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
