@@ -1147,7 +1147,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     if (p.state === 'dodge') {
       p.t += dt;
       p.x += p.dodgeVx * dt;
-      p.z = clamp(p.z + p.dodgeVz * dt, 0.05, 0.74);
+      p.z = clamp(p.z + p.dodgeVz * dt, 0.05, 0.52);
       if (p.t > PSTAT.dodgeTime) { p.state = 'idle'; p.t = 0; }
       return;
     }
@@ -1218,7 +1218,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     if (ix || iz) {
       const len = Math.hypot(ix, iz) || 1;
       p.x += (ix / len) * spd * dt;
-      p.z = clamp(p.z + (iz / len) * spz * dt, 0.04, 0.74);
+      p.z = clamp(p.z + (iz / len) * spz * dt, 0.04, 0.52);
       if (ix) p.face = sign(ix);
       moved = true;
       p.walkPhase += dt * 11;
@@ -1317,7 +1317,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
           if ((e.def.ranged && dist < 90) || (e.def.spacing && dist < 78)) mvx = -sign(dxp);
           // close to the player's lane once close in x: an enemy that hovers
           // one lane away can never reach, and the wave would never end
-          const wantZ = clamp(Math.abs(dxp) < e.def.range + 30 ? p.z : p.z + e.zOff, 0.06, 0.72);
+          // the near edge of the street is where the thumbs are: a man who walks past z=0.52 stands
+          // behind the dodge pill and the button cluster, and his body disappears while his head
+          // stays visible - a floating head over a button. The floor the fight uses stops there.
+          const wantZ = clamp(Math.abs(dxp) < e.def.range + 30 ? p.z : p.z + e.zOff, 0.06, 0.52);
           if (Math.abs(wantZ - e.z) > 0.04) mvz = sign(wantZ - e.z);
           // separation from other enemies (a boss is not shoved around by his own men)
           for (const o of this.enemies) {
@@ -1326,7 +1329,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
             if (d < 34 && Math.abs(o.z - e.z) < 0.16) mvx -= sign(o.x - e.x) * (d < 18 ? 1.6 : 0.9);
           }
           e.x += mvx * speed * dt;
-          e.z = clamp(e.z + mvz * e.def.spz * dt, 0.05, 0.72);
+          e.z = clamp(e.z + mvz * e.def.spz * dt, 0.05, 0.52);
           e.x = clamp(e.x, ARENA_L + 14, ARENA_R - 14);
           if (mvx || mvz) e.walkPhase += dt * 8;
           // attack decision
@@ -4710,7 +4713,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r118 · 20:26';
+  const BUILD = 'r119 · 20:29';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
