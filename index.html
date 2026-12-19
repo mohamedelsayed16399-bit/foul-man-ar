@@ -114,14 +114,14 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   // placed by whatever happens to sit beside it, and '%15+' is what the player reads
   const UPGRADES = [
     { id: 'dmg',    name: 'قوة الضرب',      num: '+15%', text: 'ضرر على كل ضربة',        apply: p => { p.dmgMul += 0.15; } },
-    { id: 'hp',     name: 'صحة زيادة',       num: '+30',  text: 'صحة وأقصى صحة',          apply: p => { p.maxHp += 30; p.hp = Math.min(p.maxHp, p.hp + 30); } },
+    { id: 'hp',     name: 'صحة أكتر',        num: '+30',  text: 'صحة',                    apply: p => { p.maxHp += 30; p.hp = Math.min(p.maxHp, p.hp + 30); } },
     { id: 'speed',  name: 'خفة الحركة',      num: '+12%', text: 'سرعة مشي',              apply: p => { p.spdMul += 0.12; } },
     { id: 'energy', name: 'طاقة أسرع',       num: '+45%', text: 'سرعة تجميع الطاقة',     apply: p => { p.energyMul += 0.45; } },
     { id: 'parry',  name: 'صد مثالي أطول',   num: '+70',  text: 'مللي ثانية لنافذة الصد', apply: p => { p.parryBonus += 0.07; } },
-    { id: 'heal',   name: 'شوربة عدس',       num: '50',   text: 'شفاء صحة فورًا',          apply: p => { p.hp = Math.min(p.maxHp, p.hp + 50); } },
+    { id: 'heal',   name: 'شوربة عدس',       num: '50',   text: 'صحة فورًا',               apply: p => { p.hp = Math.min(p.maxHp, p.hp + 50); } },
     { id: 'chain',  name: 'كومبو أطول',      num: '+1',   text: 'ضربة في الكومبو',         apply: p => { p.chainBonus += 1; } },
-    { id: 'cheap',  name: 'قاضية أرخص',      num: '',     text: 'الضربة القاضية تكلف أقل', apply: p => { p.heavyCost -= 10; } },
-    { id: 'crit',   name: 'ضربات حارقة',     num: '20%',  text: 'فرصة لضربة مضاعفة',      apply: p => { p.crit += 0.2; } }
+    { id: 'cheap',  name: 'قاضية أرخص',      num: '',     text: 'الضربة القاضية بتاخد طاقة أقل', apply: p => { p.heavyCost -= 10; } },
+    { id: 'crit',   name: 'ضربات حارقة',     num: '20%',  text: 'من ضرباتك بتبقى مضاعفة', apply: p => { p.crit += 0.2; } }
   ];
 
 
@@ -3298,7 +3298,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         txtLtr(ctx, c.num, 306, y + 62, { size: 13, weight: 900, color: '#ffe27a', align: 'right' });
         descRight = 306 - nw - 7;
       }
-      txt(ctx, c.text, descRight, y + 62, { size: 12, weight: 400, color: 'rgba(255,230,200,0.8)', align: 'right' });
+      // 13/600, not 12/400: at 360 wide the thin weight made 'تكلف' read as 'لكل'
+      txt(ctx, c.text, descRight, y + 62, { size: 13, weight: 600, color: 'rgba(255,230,200,0.86)', align: 'right' });
       const owned = (g.upgradeCounts && g.upgradeCounts[c.id]) || 0;
       if (owned > 0) {
         // under the plus: how many of this one you already carry, so the pick is a plan, not a guess
@@ -3482,7 +3483,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r64 · 13:30';
+  const BUILD = 'r65 · 13:35';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
