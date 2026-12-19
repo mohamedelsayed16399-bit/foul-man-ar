@@ -10,7 +10,7 @@ const G = require('../src/game.js');
 const FM = G.FM || G;
 const FREEZE = process.argv.includes('--freeze');
 const LEGACY = process.argv.includes('--legacy');
-if (LEGACY) FM.LEGACY_ENTER = true;   // the control: entering men are shoved by the separation again
+if (LEGACY) { FM.LEGACY_ENTER = true; FM.LEGACY_CHIP = true; }   // the controls: the two old behaviours
 const CAP = 40;            // seconds a single constructed state may take to resolve
 
 function spawn(E, type, x, z) {
@@ -63,15 +63,24 @@ function run(name, seed, setup, passive) {
     const p = E.player;
     live.sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x));
     const e = live[0];
-    E.input.x = (!passive && Math.abs(e.x - p.x) > 24) ? Math.sign(e.x - p.x) : 0;
-    E.input.z = (!passive && Math.abs(e.z - p.z) > 0.05) ? Math.sign(e.z - p.z) : 0;
-    E.input.punch = true; E.input.heavy = false; E.input.block = false;
+    E.input.x = (!passive && passive !== 'block' && Math.abs(e.x - p.x) > 24) ? Math.sign(e.x - p.x) : 0;
+    E.input.z = (!passive && passive !== 'block' && Math.abs(e.z - p.z) > 0.05) ? Math.sign(e.z - p.z) : 0;
+    E.input.punch = passive !== 'block';
+    E.input.heavy = false;
+    E.input.block = passive === 'block';
     if (frames % 7 === 0) E.input.tapPunch = true;
     E.step(1 / 60);
   }
   const live = E.enemies.filter(e => !e.dead);
   return { name, ok: false, why: 'still running after ' + CAP + ' s; ' + live.map(e => e.type + '@' + Math.round(e.x) + ',' + e.z.toFixed(2) + ' ' + e.state).join(' ') + '; player ' + Math.round(E.player.x) + ',' + E.player.z.toFixed(2) };
 }
+
+// the guard-forever state: a player on low health holding block. With flat chip this never resolves -
+// measured, a bot at 22 hp blocked a thrower for 125 s and the wave could neither end nor be lost.
+CASES.push(['blocking on low hp', 41, (E) => {
+  E.player.x = 140; E.player.z = 0.32; E.player.hp = 22;
+  spawn(E, 'thug', 92, 0.34);
+}, 'block']);
 
 const rows = CASES.map(c => run(c[0], c[1], c[2], c[3]));
 for (const r of rows) console.log((r.ok ? 'ok   ' : 'HANG ') + r.name.padEnd(24) + ' ' + r.why);
