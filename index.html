@@ -2388,8 +2388,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     heavy: { x: 238, y: 630, r: 36, label: 'قاضية' },
     block: { x: 214, y: 712, r: 36, label: 'صد' },
     pause: { x: 334, y: 108, r: 15 },
-    pauseResume: { x: 180, y: 392, r: 40 },
-    pauseQuit: { x: 180, y: 465, r: 30 }
+    pauseResume: { x: 180, y: 392, r: 26 },   // half of the drawn button, so the hit zones never overlap
+    pauseQuit: { x: 180, y: 465, r: 21 },
+    mute: { x: 180, y: 520, r: 22 }
   };
   FM.UI = UI;
 
@@ -2794,6 +2795,25 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.fillStyle = '#241821'; rr(ctx, 96, 444, 168, 42, 21); ctx.fill();
     ctx.strokeStyle = 'rgba(242,193,78,0.55)'; ctx.lineWidth = 1.6; ctx.stroke();
     txt(ctx, 'من الأول', 180, 466, { size: 15, weight: 900, color: '#ffe9c9' });
+    // sound on/off: the same shape as the restart button, so the panel stays one column of choices
+    const on = !!(FM.Sfx && FM.Sfx.on);
+    ctx.fillStyle = '#241821'; rr(ctx, 96, 498, 168, 44, 22); ctx.fill();
+    ctx.strokeStyle = on ? 'rgba(242,193,78,0.55)' : 'rgba(255,255,255,0.28)'; ctx.lineWidth = 1.6; ctx.stroke();
+    txt(ctx, on ? 'الصوت شغال' : 'الصوت مقفول', 196, 520, { size: 14, weight: 900, color: on ? '#ffe9c9' : 'rgba(255,230,200,0.72)' });
+    // a tiny speaker, so the state reads without the words
+    ctx.save();
+    ctx.translate(126, 520);
+    ctx.fillStyle = on ? '#ffd166' : 'rgba(255,230,200,0.5)';
+    ctx.beginPath(); ctx.moveTo(-8, -4); ctx.lineTo(-3, -4); ctx.lineTo(3, -9); ctx.lineTo(3, 9); ctx.lineTo(-3, 4); ctx.lineTo(-8, 4); ctx.closePath(); ctx.fill();
+    if (on) {
+      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(4, 0, 6, -0.9, 0.9); ctx.stroke();
+      ctx.beginPath(); ctx.arc(4, 0, 10, -0.9, 0.9); ctx.stroke();
+    } else {
+      ctx.strokeStyle = 'rgba(255,120,110,0.9)'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(6, -6); ctx.lineTo(14, 6); ctx.moveTo(14, -6); ctx.lineTo(6, 6); ctx.stroke();
+    }
+    ctx.restore();
     ctx.restore();
   };
 
@@ -3269,6 +3289,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   function readBest() {
     try { return Number(localStorage.getItem('foulman.best') || 0) || 0; } catch (e) { return 0; }
   }
+  function muted() {
+    try { return localStorage.getItem('foulman.muted') === '1'; } catch (e) { return false; }
+  }
+  function storeMuted(v) {
+    try { localStorage.setItem('foulman.muted', v ? '1' : '0'); } catch (e) { }
+  }
   function dodged() {
     try { return localStorage.getItem('foulman.dodged') === '1'; } catch (e) { return false; }
   }
@@ -3280,7 +3306,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r46 · 09:50';
+  const BUILD = 'r47 · 09:56';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
@@ -3292,6 +3318,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
 
   const g = new FM.Engine({ seed: demo ? Number(params.get('seed') || 7) : (Date.now() % 100000), bot: demo, hintDodge: !dodged() });
   g.best = readBest();
+  FM.Sfx.on = !muted();      // the player's choice, remembered between runs
   g.joy = { x: FM.UI.joy.x, y: FM.UI.joy.y, active: false, kx: 0, ky: 0 };
   g.btns = { punch: false, heavy: false, block: false };
   g.upgradePress = -1;
@@ -3361,6 +3388,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     if (g.state === 'paused') {
       if (hit(UI.pauseResume, p.x, p.y, 18)) { g.resume(); return; }
       if (hit(UI.pauseQuit, p.x, p.y, 14)) { startRun(); return; }
+      if (hit(UI.mute, p.x, p.y, 10)) { FM.Sfx.on = !FM.Sfx.on; storeMuted(!FM.Sfx.on); return; }
       return;
     }
     if (g.state !== 'play') return;
