@@ -228,6 +228,13 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         o.connect(g); g.connect(this.master); o.start(t + i * 0.06); o.stop(t + i * 0.06 + 0.13);
       });
     },
+    ready() {
+      try {
+        if (!this.on) return; this.init(); const c = this.ctx; if (!c) return;
+        this.tone('sine', 620, 900, 0.09, 0.13);
+        this.tone('triangle', 940, 1320, 0.05, 0.20, 0.07);
+      } catch (e) { /* audio must never break the fight */ }
+    },
     horn() {
       if (!this.on) return; this.init(); const c = this.ctx; if (!c) return;
       const t = c.currentTime, o = c.createOscillator(), g = c.createGain();
@@ -322,7 +329,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       state: 'idle', t: 0, animT: 0, walkPhase: 0,
       atk: null, chain: 0, queued: false,
       blockHold: false, blockT: 0, parry: 0,
-      energy: 40, maxEnergy: 100,
+      energy: 40, maxEnergy: 100, chargeReady: false, chargeFlash: 0,
       iframes: 0, flash: 0, hurtT: 0,
       dmgMul: 1, spdMul: 1, energyMul: 1, parryBonus: 0, chainBonus: 0,
       heavyCost: HEAVY.cost, crit: 0,
@@ -672,6 +679,29 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     p.x = clamp(p.x, ARENA_L, ARENA_R);
   };
 
+  // the charge has a state (on the button) and an event (on the character). this is the event:
+  // one transition, in the middle of the screen, for a fraction of a second
+  Engine.prototype.tickCharge = function (dt) {
+    const p = this.player;
+    if (p.chargeFlash > 0) p.chargeFlash = Math.max(0, p.chargeFlash - dt);
+    const ready = p.energy >= p.heavyCost;
+    if (ready && !p.chargeReady) {
+      p.chargeReady = true;
+      p.chargeFlash = 0.45;
+      const gy = feetY(p.z) - 58 * FM.depthScale(p.z);
+      this.rings.push({ x: p.x, y: gy, r0: 12, r1: 44, life: 0.45, max: 0.45, w: 3.2, ready: true });
+      // deterministic: the charge event must not consume the rng, or a purely visual change
+      // would move the balance numbers by reshuffling every later spawn
+      for (let i = 0; i < 5; i++) {
+        this.sparks.push({ x: p.x + (i - 2) * 6.5, y: gy + ((i % 2) ? 7 : -6),
+          a: -Math.PI / 2 + (i - 2) * 0.26, life: 0.26, max: 0.26, len: 9 + i * 1.6, w: 1.6 });
+      }
+      Sfx.ready();
+    } else if (!ready) {
+      p.chargeReady = false;
+    }
+  };
+
   Engine.prototype.updatePlayer = function (dt) {
     const p = this.player;
     p.animT += dt;
@@ -680,6 +710,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     if (p.dead) { p.t += dt; return; }
 
     p.energy = Math.min(p.maxEnergy, p.energy + PSTAT.regen * p.energyMul * dt);
+    this.tickCharge(dt);
 
     const inp = this.input;
     let ix = inp.x, iz = inp.z;
@@ -2207,11 +2238,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     if (!g.player.dead) {
       const pp = g.player, py = feetY(pp.z);
       ctx.save();
-      ctx.globalAlpha = 0.55 + Math.sin(this.t * 5) * 0.12;
-      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.6;
-      ctx.beginPath(); ctx.ellipse(pp.x, py - 1, 27, 8.5, 0, 0, TAU); ctx.stroke();
-      ctx.globalAlpha = 0.16; ctx.fillStyle = '#ffd166';
-      ctx.beginPath(); ctx.ellipse(pp.x, py - 1, 27, 8.5, 0, 0, TAU); ctx.fill();
+      // cool and thin: the gold in this game belongs to the hits, never to a position marker
+      ctx.globalAlpha = 0.42 + Math.sin(this.t * 5) * 0.08;
+      ctx.strokeStyle = '#bfe6ff'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.ellipse(pp.x, py - 1, 26, 8, 0, 0, TAU); ctx.stroke();
+      ctx.globalAlpha = 0.10; ctx.fillStyle = '#9fd8ff';
+      ctx.beginPath(); ctx.ellipse(pp.x, py - 1, 26, 8, 0, 0, TAU); ctx.fill();
       ctx.restore();
     }
 
@@ -2246,6 +2278,23 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       }
       if (f.kind === 'enemy' && f.type === 'dog') drawDog(ctx, f, t);
       else drawHuman(ctx, f, t);
+
+      // the moment the finisher becomes usable: the character himself lifts for a beat, here in
+      // the middle of the screen where the player is already looking, instead of in a corner
+      if (f.kind === 'player' && f.chargeFlash > 0 && !f.dead) {
+        const kf = clamp(f.chargeFlash / 0.45, 0, 1);
+        const hs = depthScale(f.z);
+        const gy = feetY(f.z) - 56 * hs;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const gr = ctx.createRadialGradient(f.x, gy, 3, f.x, gy, 44 * hs);
+        gr.addColorStop(0, 'rgba(255,228,150,' + (0.55 * kf * kf).toFixed(3) + ')');
+        gr.addColorStop(0.6, 'rgba(255,196,80,' + (0.22 * kf * kf).toFixed(3) + ')');
+        gr.addColorStop(1, 'rgba(255,170,40,0)');
+        ctx.fillStyle = gr;
+        ctx.beginPath(); ctx.arc(f.x, gy, 44 * hs, 0, TAU); ctx.fill();
+        ctx.restore();
+      }
 
       // enemy health pip
       if (f.kind === 'enemy' && !f.dead && f.hp < f.maxHp) {
@@ -2286,10 +2335,21 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.globalCompositeOperation = 'lighter';
     for (const r of g.rings) {
       const k = 1 - r.life / r.max;
+      const rad = r.r0 + (r.r1 - r.r0) * k;
+      if (r.ready) {
+        ctx.globalAlpha = (1 - k) * 0.85;
+        ctx.strokeStyle = '#fff6c9';
+        ctx.lineWidth = r.w * (1 - k * 0.55);
+        ctx.beginPath(); ctx.arc(r.x, r.y, rad, 0, TAU); ctx.stroke();
+        ctx.globalAlpha = (1 - k) * 0.4;
+        ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(r.x, r.y, rad + 5, 0, TAU); ctx.stroke();
+        continue;
+      }
       ctx.globalAlpha = (1 - k) * 0.62;
       ctx.strokeStyle = '#ffd166';
       ctx.lineWidth = r.w * (1 - k * 0.6);
-      ctx.beginPath(); ctx.arc(r.x, r.y, r.r0 + (r.r1 - r.r0) * k, 0, TAU); ctx.stroke();
+      ctx.beginPath(); ctx.arc(r.x, r.y, rad, 0, TAU); ctx.stroke();
     }
     for (const sp of g.sparks) {
       const k = sp.life / sp.max;
@@ -2764,7 +2824,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r27 · 04:44';
+  const BUILD = 'r28 · 04:50';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
