@@ -485,6 +485,7 @@
       state: 'idle', t: 0, animT: 0, walkPhase: 0,
       atk: null, chain: 0, bufPunch: 0, bufHeavy: 0,
       blockHold: false, blockT: 0, parry: 0, guardDelay: 0, hurtLen: 0.3,
+      weaponT: 0,
       energy: 40, maxEnergy: 100, chargeReady: false, chargeFlash: 0,
       iframes: 0, flash: 0, hurtT: 0,
       dmgMul: 1, spdMul: 1, energyMul: 1, parryBonus: 0, chainBonus: 0,
@@ -800,6 +801,10 @@
     for (const e of this.enemies) { if (e.shieldDown > 0) e.shieldDown = Math.max(0, e.shieldDown - dt); if (e.blockT > 0) e.blockT = Math.max(0, e.blockT - dt); }
     const p = this.player;
     if (p && p.flash > 0) { p.flash -= dt; if (p.flash < 0) p.flash = 0; }
+    if (p && p.weaponT > 0) {
+      p.weaponT = Math.max(0, p.weaponT - dt);
+      if (p.weaponT === 0) this.addText(p.x, feetY(p.z) - 150, 'خلصت', '#c9c2b0', 13);
+    }
   };
 
   Engine.prototype.killEnemy = function (e) {
@@ -816,8 +821,10 @@
     if (this.rng() < 0.28) this.dropPickup(e.x, e.z);
   };
 
-  Engine.prototype.dropPickup = function (x, z) {
-    const kind = this.rng() < 0.55 ? 'foul' : 'tameya';
+  Engine.prototype.dropPickup = function (x, z, kind) {
+    // an enemy drops food or tea; a broken crate can drop the shouma, the one thing in the street
+    // that changes what your hands can do
+    if (!kind) kind = this.rng() < 0.55 ? 'foul' : 'tameya';
     this.pickups.push({ x: clamp(x, ARENA_L + 10, ARENA_R - 10), z, kind, t: 0, life: 16 });
   };
 
@@ -1198,8 +1205,11 @@
       if (e.dead) continue;
       const dx = (e.x - p.x) * p.face;
       const dz = Math.abs(e.z - p.z);
-      if (dx > -16 && dx < spec.range + (e.def.low ? 8 : 0) && dz < spec.zt) {
-        this.hitEnemy(e, spec.dmg, { kb: spec.kb, knockdown: !!spec.knockdown, hs: spec.hs });
+      // a shouma in his hand is longer and heavier than his fist, and it is on a clock
+      const wReach = p.weaponT > 0 ? 16 : 0;
+      const wDmg = p.weaponT > 0 ? 1.5 : 1;
+      if (dx > -16 && dx < spec.range + wReach + (e.def.low ? 8 : 0) && dz < spec.zt) {
+        this.hitEnemy(e, spec.dmg * wDmg, { kb: spec.kb, knockdown: !!spec.knockdown, hs: spec.hs });
         any = true;
       }
     }
@@ -1213,7 +1223,8 @@
         this.addParticles(c.x, feetY(c.z) - 20, 12, '#c98b4b', 1.2, 2.8);
         this.hitstop = Math.max(this.hitstop, 0.06);
         Sfx.hit(0.5, 'heavy');
-        if (this.rng() < 0.75) this.dropPickup(c.x, c.z);
+        const drop = this.rng();
+        if (drop < 0.75) this.dropPickup(c.x, c.z, drop < 0.34 ? 'shouma' : null);
         any = true;
       }
     }
@@ -1475,6 +1486,10 @@
       k.t += dt; k.life -= dt;
       if (Math.abs(k.x - p.x) < 24 && Math.abs(k.z - p.z) < 0.2 && !p.dead) {
         if (k.kind === 'foul') { p.hp = Math.min(p.maxHp, p.hp + 18); this.addText(k.x, feetY(k.z) - 40, '+18 صحة', '#8ef0a4', 14); }
+        else if (k.kind === 'shouma') {
+          p.weaponT = 25;
+          this.addText(k.x, feetY(k.z) - 40, 'شومة!', '#ffd166', 16);
+        }
         else { p.energy = Math.min(p.maxEnergy, p.energy + 34); this.addText(k.x, feetY(k.z) - 40, '+34 طاقة', '#9ad4ff', 14); }
         k.life = 0; this.stats.pickups++; Sfx.coin();
       }

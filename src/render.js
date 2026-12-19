@@ -315,6 +315,21 @@
      of steel held across his chest - because the whole fight with him is "hit it and nothing
      happens, so do something else". When the heavy knocks it aside it hangs down and away, which
      is the player's one-beat window. */
+  /* the shouma: a length of cane in the player's front hand while the pickup lasts. It is drawn
+     over the fist, angled forward, so a glance at the player tells you whether he is still armed. */
+  function drawShouma(ctx, f, t) {
+    const s = depthScale(f.z);
+    const sw = f.state === 'punch' ? Math.sin(clamp((f.t || 0) / 0.16, 0, 1) * Math.PI) * 0.7 : 0;
+    ctx.save();
+    ctx.translate(f.x + f.face * 13 * s, feetY(f.z) - (f.def && f.def.h ? f.def.h : 130) * 0.46 * s);
+    ctx.scale(s, s);
+    ctx.rotate(f.face * (0.55 - sw));
+    ctx.fillStyle = '#c99a55'; rr(ctx, -4, -20, 5.2, 42, 2.4); ctx.fill();
+    ctx.strokeStyle = '#5e3f1f'; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.fillStyle = '#8a5f2c'; rr(ctx, -4.4, -23, 6, 7, 2); ctx.fill();
+    ctx.restore();
+  }
+
   function drawTray(ctx, f, t) {
     const s = depthScale(f.z);
     const down = f.shieldDown > 0;
@@ -1707,9 +1722,20 @@
       const s = depthScale(k.z);
       ctx.save(); ctx.translate(k.x, y); ctx.scale(s, s);
       const gl = ctx.createRadialGradient(0, 0, 2, 0, 0, 22);
-      gl.addColorStop(0, k.kind === 'foul' ? 'rgba(255,200,90,0.5)' : 'rgba(120,220,255,0.45)');
+      gl.addColorStop(0, k.kind === 'foul' ? 'rgba(255,200,90,0.5)'
+        : (k.kind === 'shouma' ? 'rgba(255,235,150,0.55)' : 'rgba(120,220,255,0.45)'));
       gl.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(0, 0, 22, 0, TAU); ctx.fill();
+      if (k.kind === 'shouma') {
+        // a length of cane lying on the stones, angled so it reads as a stick and not a coin
+        ctx.save(); ctx.rotate(-0.42);
+        ctx.fillStyle = '#c99a55'; rr(ctx, -18, -2.6, 36, 5.2, 2.4); ctx.fill();
+        ctx.strokeStyle = '#5e3f1f'; ctx.lineWidth = 1.6; ctx.stroke();
+        ctx.fillStyle = '#8a5f2c'; rr(ctx, 12, -3.2, 7, 6.4, 2); ctx.fill();
+        ctx.restore();
+        ctx.restore();
+        continue;
+      }
       ctx.fillStyle = k.kind === 'foul' ? '#e8b04b' : '#5fb8d8';
       ctx.beginPath(); ctx.ellipse(0, 0, 11, 9, 0, 0, TAU); ctx.fill();
       ctx.strokeStyle = '#3a2418'; ctx.lineWidth = 2; ctx.stroke();
@@ -1767,7 +1793,12 @@
         txt(ctx, '!', f.x, y - (f.def.h || 98) - 26, { size: 20, weight: 900, color: k > 0.72 ? '#ff5555' : '#ffd166', outline: '#2a1010', ow: 3 });
       }
       if (f.kind === 'enemy' && f.type === 'dog') drawDog(ctx, f, t);
-      else { if (FM.tag) FM.tag('fighter', { type: f.type || 'player', z: f.z }); drawHuman(ctx, f, t); if (f.def && f.def.shield) drawTray(ctx, f, t); }
+      else {
+        if (FM.tag) FM.tag('fighter', { type: f.type || 'player', z: f.z });
+        drawHuman(ctx, f, t);
+        if (f.def && f.def.shield) drawTray(ctx, f, t);
+        if (f.kind === 'player' && f.weaponT > 0) drawShouma(ctx, f, t);
+      }
 
       // the moment the finisher becomes usable: the character himself lifts for a beat, here in
       // the middle of the screen where the player is already looking, instead of in a corner
