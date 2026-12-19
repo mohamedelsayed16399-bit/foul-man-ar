@@ -15,6 +15,8 @@ import argparse, json, os, re, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DIST = os.path.join(HERE, '..', 'src', 'dist', 'index.html')
+if not os.path.exists(DIST):  # the repo keeps the built page at the root; a working copy keeps it in src/
+    DIST = os.path.join(os.path.dirname(DIST), '..', '..', 'dist', 'index.html')
 
 INJECT = r"""<script>
 (function(){
