@@ -708,6 +708,23 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     }
   };
 
+  /* Pause. The UI table has carried a pause slot since the first build, with a radius of zero:
+     it was never drawn and never hit, and there was no way to stop a fight on a phone. */
+  Engine.prototype.pause = function () {
+    if (this.state !== 'play' && this.state !== 'dying') return false;
+    this.pausedFrom = this.state;
+    this.state = 'paused';
+    this.input.punch = false; this.input.heavy = false; this.input.block = false;
+    this.input.x = 0; this.input.z = 0;
+    return true;
+  };
+  Engine.prototype.resume = function () {
+    if (this.state !== 'paused') return false;
+    this.state = this.pausedFrom || 'play';
+    this.input.punch = false; this.input.heavy = false; this.input.block = false;
+    return true;
+  };
+
   /* the dodge. the engine has had a dodge state, dodge iframes and a dodge timer since the first
      build, and nothing ever set the state: a dead branch, with a comment saying the input layer
      handled it. the input layer never did. this is the missing write path. */
@@ -1185,7 +1202,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       if (this.dyingT <= 0) { this.state = 'gameover'; this.wavePhase = 'idle'; }
       return;
     }
-    if (this.state === 'title' || this.state === 'upgrade' || this.state === 'gameover' || this.state === 'victory') {
+    if (this.state === 'title' || this.state === 'upgrade' || this.state === 'gameover' || this.state === 'victory' || this.state === 'paused') {
       this.tickBanner(dt);
       this.time += 0;
       if (this.state === 'upgrade' && this.bot) this.chooseUpgrade(0);
@@ -2370,7 +2387,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     punch: { x: 300, y: 700, r: 36, label: 'ضرب' },
     heavy: { x: 238, y: 630, r: 36, label: 'قاضية' },
     block: { x: 214, y: 712, r: 36, label: 'صد' },
-    pause: { x: 344, y: 108, r: 0 }
+    pause: { x: 334, y: 108, r: 15 },
+    pauseResume: { x: 180, y: 392, r: 40 },
+    pauseQuit: { x: 180, y: 465, r: 30 }
   };
   FM.UI = UI;
 
@@ -2730,6 +2749,36 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.strokeStyle = 'rgba(242,193,78,' + (0.45 + 0.35 * pulse).toFixed(2) + ')'; ctx.lineWidth = 1.5;
     ctx.stroke();
     txt(ctx, 'اسحب بسرعة للدودج', 180, py + 1, { size: 12.5, weight: 800, color: '#ffe9a8' });
+    ctx.restore();
+  };
+
+  /* the pause button the UI table always had a slot for, with a radius of zero: drawn, and hit */
+  Renderer.prototype.drawPauseButton = function (g) {
+    const ctx = this.ctx, b = UI.pause;
+    ctx.save();
+    ctx.globalAlpha = 0.8;
+    ctx.fillStyle = 'rgba(10,6,12,0.82)';
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(242,193,78,0.55)'; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.fillStyle = '#ffe9a8';
+    ctx.fillRect(b.x - 5.4, b.y - 6, 3.6, 12);
+    ctx.fillRect(b.x + 1.8, b.y - 6, 3.6, 12);
+    ctx.restore();
+  };
+
+  Renderer.prototype.drawPaused = function (g) {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.fillStyle = 'rgba(6,4,10,0.74)'; ctx.fillRect(0, 0, W, H);
+    txt(ctx, 'وقفة', 180, 300, { size: 34, weight: 900, color: '#ffe9a8', outline: 'rgba(30,10,10,0.9)', ow: 6 });
+    txt(ctx, 'الموجة ' + g.wave + ' · نقاطك ' + g.score, 180, 340, { size: 13, weight: 700, color: 'rgba(255,230,200,0.85)' });
+    const b1 = ctx.createLinearGradient(0, 366, 0, 418);
+    b1.addColorStop(0, '#ffcf5a'); b1.addColorStop(1, '#d97a1e');
+    ctx.fillStyle = b1; rr(ctx, 80, 366, 200, 52, 26); ctx.fill();
+    ctx.strokeStyle = '#3a1608'; ctx.lineWidth = 4; ctx.stroke();
+    txt(ctx, 'كمّل', 180, 393, { size: 22, weight: 900, color: '#3a1208' });
+    ctx.fillStyle = 'rgba(255,255,255,0.12)'; rr(ctx, 96, 444, 168, 42, 21); ctx.fill();
+    txt(ctx, 'من الأول', 180, 466, { size: 15, weight: 900, color: '#ffe9c9' });
     ctx.restore();
   };
 
@@ -3169,6 +3218,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       }
     }
     if (g.state !== 'title') this.drawHUD(g);
+    if (g.state === 'play' || g.state === 'dying') this.drawPauseButton(g);
+    if (g.state === 'paused') this.drawPaused(g);
     if (g.state === 'play') this.drawLastOne(g, dt);
     this.drawBanner(g);
     if (g.state === 'dying') {
@@ -3214,7 +3265,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r44 · 08:59';
+  const BUILD = 'r45 · 09:26';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
@@ -3292,8 +3343,14 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       }
       return;
     }
+    if (g.state === 'paused') {
+      if (hit(UI.pauseResume, p.x, p.y, 18)) { g.resume(); return; }
+      if (hit(UI.pauseQuit, p.x, p.y, 14)) { startRun(); return; }
+      return;
+    }
     if (g.state !== 'play') return;
 
+    if (hit(UI.pause, p.x, p.y, 6)) { g.pause(); return; }
     if (hit(UI.punch, p.x, p.y, 10)) { g.btns.punch = true; g.input.tapPunch = true; pointers.get(e.pointerId).role = 'punch'; return; }
     if (hit(UI.heavy, p.x, p.y, 10)) { g.btns.heavy = true; g.input.tapHeavy = true; pointers.get(e.pointerId).role = 'heavy'; return; }
     if (hit(UI.block, p.x, p.y, 10)) { g.btns.block = true; pointers.get(e.pointerId).role = 'block'; return; }
