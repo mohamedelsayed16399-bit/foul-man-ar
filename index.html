@@ -39,7 +39,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   /* constants                                                         */
   /* ---------------------------------------------------------------- */
   const W = 360, H = 780;              // design resolution (portrait)
-  const ARENA_L = 24, ARENA_R = 336;   // walkable x range
+  const ARENA_L = 68, ARENA_R = 292;   // walkable x range
   const GROUND_TOP = 418, GROUND_BOT = 598; // feet-y for depth z=0..1
   const PLAYER_H = 130;
 
@@ -268,7 +268,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   'use strict';
   const FM = global.FM;
   const { W, H, clamp, lerp, sign, feetY, COMBO, HEAVY, PSTAT, ENEMY, WAVES, UPGRADES, Sfx } = FM;
-  const ARENA_L = 24, ARENA_R = 336;
+  const ARENA_L = 68, ARENA_R = 292;
 
   function waveDef(n, rng) {
     if (n <= WAVES.length) return WAVES[n - 1].slice();
@@ -493,7 +493,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.punch = Math.max(this.punch, opts.knockdown ? 0.10 : 0.045);
     const fy = feetY(e.z) - e.def.h * 0.55;
     this.addParticles(e.x + p.face * -6, fy, opts.knockdown ? 9 : 5, crit ? '#ffc61a' : '#ff9f2e', opts.knockdown ? 1.3 : 1, 1.5);
-    this.addText(e.x, fy - 16, (crit ? '×2 ' : '') + dmg, crit ? '#ffe066' : '#ffffff', crit ? 19 : 15);
+    if (opts.knockdown) this.addText(e.x, fy - 40, (crit ? '×2 ' : '') + dmg, '#ffd23f', 24);
+    else this.addText(e.x, fy - 16, (crit ? '×2 ' : '') + dmg, crit ? '#ffe066' : '#ffffff', crit ? 19 : 15);
     Sfx.hit(opts.knockdown ? 1 : 0.6, opts.knockdown ? 'finish' : ((opts.hs || 0) >= 0.075 ? 'heavy' : 'light'));
 
     if (e.hp <= 0) this.killEnemy(e);
@@ -855,7 +856,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         }
         case 'down': {
           e.t += dt;
-          if (e.t > 0.75) { e.state = 'chase'; e.t = 0; e.token = false; }
+          if (e.t > 0.55) { e.state = 'chase'; e.t = 0; e.token = false; }
           break;
         }
         case 'stun': {
@@ -1757,15 +1758,15 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       }
     }
     ctx.fillStyle = '#a3242f';
-    rr(ctx, 236, 286, 130, 40, 5); ctx.fill();
+    rr(ctx, 230, 286, 122, 40, 5); ctx.fill();
     ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 2.5; ctx.stroke();
     ctx.fillStyle = '#ffe9a8';
-    ctx.font = '900 20px Cairo, system-ui, sans-serif';
+    ctx.font = '900 17px Cairo, system-ui, sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('فول و طعمية', 301, 303);
+    ctx.fillText('فول و طعمية', 291, 303);
     ctx.font = '700 10px Cairo, system-ui, sans-serif';
     ctx.fillStyle = '#ffd8a8';
-    ctx.fillText('الحاج سيد', 301, 318);
+    ctx.fillText('الحاج سيد', 291, 318);
     for (let i = 0; i < 8; i++) {
       ctx.fillStyle = i % 2 ? '#e9dcc3' : '#b8342f';
       ctx.beginPath();
@@ -1968,6 +1969,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.ctx = canvas.getContext('2d');
     this.dpr = 1; this.scale = 1; this.ox = 0; this.oy = 0;
     this.t = 0;
+    this.worldZoom = 1.42;
     this.trail = [];
     this.bd = document.createElement('canvas');
     this.bd.width = W * 2; this.bd.height = H * 2;
@@ -2042,11 +2044,24 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       if (k.life < 4) { /* blink out */ }
     }
 
-    // entities, far to near
+    // the player always stands on a warm marker so he never gets lost in a crowd
+    if (!g.player.dead) {
+      const pp = g.player, py = feetY(pp.z);
+      ctx.save();
+      ctx.globalAlpha = 0.55 + Math.sin(this.t * 5) * 0.12;
+      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.ellipse(pp.x, py - 1, 27, 8.5, 0, 0, TAU); ctx.stroke();
+      ctx.globalAlpha = 0.16; ctx.fillStyle = '#ffd166';
+      ctx.beginPath(); ctx.ellipse(pp.x, py - 1, 27, 8.5, 0, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+
+    // entities, far to near; bodies on the floor always go behind the fighters
     const list = [];
     for (const e of g.enemies) list.push(e);
     if (!g.player.dead || g.player.hp > 0) list.push(g.player);
-    list.sort((a, b) => a.z - b.z);
+    const floor = f => (f.dead || f.state === 'down') ? 0 : 1;
+    list.sort((a, b) => (floor(a) - floor(b)) || (a.z - b.z));
 
     for (const f of list) {
       // telegraph for an incoming swing
@@ -2152,8 +2167,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     // floating damage numbers
     for (const tx of g.texts) {
       const a = clamp(tx.life / tx.max, 0, 1);
-      ctx.globalAlpha = a;
-      txt(ctx, tx.txt, tx.x, tx.y, { size: tx.size, weight: 900, color: tx.color, outline: 'rgba(20,8,12,0.9)', ow: 3.5 });
+      ctx.globalAlpha = Math.min(1, a * 2.2);
+      txt(ctx, tx.txt, tx.x, tx.y, { size: tx.size, weight: 900, color: tx.color, outline: 'rgba(24,6,10,0.95)', ow: 4.2 });
     }
     ctx.globalAlpha = 1;
   };
@@ -2194,7 +2209,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     }
 
     txt(ctx, 'فول مان', hpX + 2, 72, { size: 12, weight: 900, color: '#ffd166', align: 'left' });
-    txt(ctx, 'الطاقة', hpX + hpW - 2, 72, { size: 10, weight: 700, color: 'rgba(200,220,255,0.7)', align: 'right' });
 
     // right: score / best / wave
     txt(ctx, String(g.score), 346, 30, { size: 20, weight: 900, color: '#ffe9a8', align: 'right' });
@@ -2485,6 +2499,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       ctx.translate(-W / 2, -H * 0.58);
     }
     if (sh > 0.3) ctx.translate((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh);
+    const wz = this.worldZoom || 1;
+    if (wz !== 1) { ctx.translate(W / 2, H * 0.795); ctx.scale(wz, wz); ctx.translate(-W / 2, -H * 0.795); }
     ctx.drawImage(this.bd, 0, 0, W, H);
     if (g.state !== 'title') this.drawWorld(g);
     ctx.restore();
