@@ -911,6 +911,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     const p = this.player;
     opts = opts || {};
     if (p.dead || p.iframes > 0) return;
+    // Waves 1 and 2 now let a player who has never guarded reach his first upgrade, which made every
+    // player who does guard win more often too: measured on r137 the ladder ran 3/38/53/90 against a
+    // design of 2/37/43/75. The compensation is paid from wave 3 up, where the fight is meant to
+    // bite, and waves 1 and 2 are untouched so the first run stays teachable.
+    if (this.wave >= 3) dmg *= (FM.HARD_W3 || 1);
     const facingAttacker = (fromX - p.x) * p.face > 0;
 
     if (p.state === 'block' && facingAttacker && p.guardDelay <= 0) {
@@ -4914,7 +4919,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r137 · 23:29';
+  const BUILD = 'r137 · 23:33';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
