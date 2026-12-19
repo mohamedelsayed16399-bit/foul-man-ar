@@ -86,7 +86,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     hp: 120, speedX: 118, speedZ: 0.64,
     regen: 4.5,          // energy per second
     hitEnergy: 7,
-    parryWindow: 0.18,
+    parryWindow: 0.24,
     iframes: 0.55,
     dodgeIframes: 0.34,
     dodgeTime: 0.3,
@@ -116,7 +116,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   // three men at a time instead of six is the right call for a readable brawl, but it makes the
   // street gentler: fewer bodies means fewer fists. The men who do reach you have to hit like the
   // crowd used to, so the pressure curve comes back without the pile-up. This is the dial.
-  const DMG_MUL = 1.25;
+  const DMG_MUL = 1.34;
   for (const k in ENEMY) {
     ENEMY[k].dmg = Math.round(ENEMY[k].dmg * DMG_MUL);
     if (ENEMY[k].throwDmg) ENEMY[k].throwDmg = Math.round(ENEMY[k].throwDmg * DMG_MUL);
@@ -924,7 +924,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         p.punishT = 0.9;   // the parry is not a reward, it is a window: hit him while he is stopped
         return;
       }
-      const chip = Math.max(1, Math.round(dmg * 0.15));
+      const chip = Math.max(1, Math.round(dmg * 0.06));
       // guarding never kills outright - but a player already down to his last point does not become
       // immortal by holding the button. At 1 hp the next guarded blow finishes him: otherwise a
       // player can stand at the wall with block held forever, and the wave can neither end nor be
@@ -4830,7 +4830,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r126 · 20:48';
+  const BUILD = 'r127 · 20:52';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
