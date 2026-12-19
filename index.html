@@ -1078,6 +1078,14 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.updateWave(d);
   };
 
+  // one number for "how many are left in this wave": enemies on their feet plus the ones still queued
+  Engine.prototype.remaining = function () {
+    let n = 0;
+    for (const e of this.enemies) if (!e.dead) n++;
+    if (this.wavePhase === 'spawn' && this.waveQueue) for (const q of this.waveQueue) if (!q.done) n++;
+    return n;
+  };
+
   Engine.prototype.updateWave = function (dt) {
     if (this.wavePhase === 'spawn') {
       this.waveTimer += dt;
@@ -1495,6 +1503,21 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       }
     }
     if (isPlayer) {
+      // apron straps first, so the cloth sits on top of them where they meet
+      if (!tint) {
+        const strap = (x0, x1) => {
+          ctx.beginPath();
+          ctx.moveTo(x0 - 1.6, hipY - 23);
+          ctx.lineTo(x0 + 1.6, hipY - 23);
+          ctx.lineTo(x1 + 1.9, shY + 0.8);
+          ctx.lineTo(x1 - 1.9, shY + 0.8);
+          ctx.closePath();
+          ctx.fillStyle = C('#6d3a1c'); ctx.fill();
+          ctx.strokeStyle = pal.dark; ctx.lineWidth = 1.1; ctx.stroke();
+        };
+        strap(-4.2, -5.4);
+        strap(4.2, 5.4);
+      }
       // cloth apron over the galabeya: soft edges, a fold, a neck strap and a waist tie
       ctx.beginPath();
       ctx.moveTo(-7.2, hipY - 26);
@@ -1515,17 +1538,20 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         ctx.strokeStyle = 'rgba(255,222,182,0.20)'; ctx.lineWidth = 1.1;
         ctx.beginPath(); ctx.moveTo(2.8, hipY - 24); ctx.quadraticCurveTo(3.9, hipY - 8, 3.1, hipY + 8); ctx.stroke();
         ctx.restore();
-        // neck strap: it hangs from the neck instead of being strapped to the belly
-        ctx.strokeStyle = 'rgba(38,18,12,0.5)'; ctx.lineWidth = 1.2;
-        ctx.beginPath(); ctx.moveTo(-4.6, hipY - 27); ctx.lineTo(-5.4, shY + 7); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(4.6, hipY - 27); ctx.lineTo(5.4, shY + 7); ctx.stroke();
       }
       // waist tie: a band that goes round, with the loose ends hanging
       ctx.fillStyle = C('#6d3a1c');
-      rr(ctx, -11, hipY + 1.5, 22, 4.6, 2.2); ctx.fill();
-      ctx.strokeStyle = pal.dark; ctx.lineWidth = 1.4; ctx.stroke();
-      rr(ctx, -12.6, hipY + 3.6, 3.4, 7.4, 1.5); ctx.fill();
-      ctx.strokeStyle = pal.dark; ctx.lineWidth = 1.1; ctx.stroke();
+      rr(ctx, -12.9, hipY + 0.6, 25.8, 5.4, 2.6); ctx.fill();
+      ctx.strokeStyle = pal.dark; ctx.lineWidth = 1.5; ctx.stroke();
+      rr(ctx, -11.4, hipY + 1.8, 22.8, 1.3, 0.6); ctx.fillStyle = 'rgba(255,224,180,0.16)'; ctx.fill();
+      // knot and the end that hangs
+      ctx.fillStyle = C('#6d3a1c');
+      rr(ctx, -13.6, hipY + 1.6, 4.6, 6.4, 2.0); ctx.fill();
+      ctx.strokeStyle = pal.dark; ctx.lineWidth = 1.2; ctx.stroke();
+      rr(ctx, -14.2, hipY + 6.4, 4.2, 9.6, 1.8); ctx.fill();
+      ctx.strokeStyle = pal.dark; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.fillStyle = 'rgba(255,224,180,0.14)';
+      rr(ctx, -13.6, hipY + 7.4, 1.3, 7.4, 0.6); ctx.fill();
     }
     if (type === 'boss' && !tint) {
       ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 2.8;
@@ -2122,6 +2148,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.scale = Math.min(cssW / W, cssH / H);
     this.ox = (cssW - W * this.scale) / 2;
     this.oy = (cssH - H * this.scale) / 2;
+    this.titleCache = null;
   };
 
   Renderer.prototype.toDesign = function (cx, cy) {
@@ -2377,13 +2404,13 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
 
     // how many are left in this wave: the player can feel the wave ending
     if (g.state === 'play') {
-      const alive = g.enemies.filter(e => !e.dead).length;
+      const alive = g.remaining ? g.remaining() : g.enemies.filter(e => !e.dead).length;
       if (alive > 0) {
         const last = alive === 1;
         ctx.fillStyle = last ? 'rgba(211,58,58,0.92)' : 'rgba(0,0,0,0.5)';
         rr(ctx, 176, 58, 62, 20, 10); ctx.fill();
         if (last) { ctx.strokeStyle = 'rgba(255,210,120,0.9)'; ctx.lineWidth = 1.4; ctx.stroke(); }
-        txt(ctx, last ? 'آخر واحد!' : 'فاضل ' + alive, 207, 68, { size: 10.5, weight: 900, color: last ? '#fff3d6' : 'rgba(255,236,205,0.92)' });
+        txt(ctx, 'فاضل ' + alive, 207, 68, { size: 10.5, weight: 900, color: last ? '#fff3d6' : 'rgba(255,236,205,0.92)' });
       }
     }
 
@@ -2416,14 +2443,15 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.restore();
   };
 
-  Renderer.prototype.drawLastOne = function (g) {
+  Renderer.prototype.drawLastOne = function (g, dt) {
     const ctx = this.ctx;
-    const alive = g.enemies.filter(e => !e.dead).length;
+    const alive = g.remaining ? g.remaining() : g.enemies.filter(e => !e.dead).length;
     if (g.state === 'play' && alive === 1 && this.lastAlive !== 1) this.lastOneT = 1.0;
+    if (alive !== 1) this.lastOneT = 0;   // the flourish never outlives the count it announces
     this.lastAlive = alive;
     if (!this.lastOneT || this.lastOneT <= 0) return;
     if (g.bannerT > 0) return;   // never talk over a banner
-    this.lastOneT -= 1 / 60;
+    this.lastOneT -= (dt > 0 ? dt : 1 / 60);
     const k = clamp(this.lastOneT / 1.0, 0, 1);
     const a = k > 0.8 ? (1 - k) / 0.2 : Math.min(1, k / 0.25);
     const pop = 1 + (1 - k) * 0.25;
@@ -2495,7 +2523,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   };
 
   /* ---------------- screens ---------------- */
-  Renderer.prototype.drawTitle = function (g) {
+  Renderer.prototype.paintTitleStatic = function (g) {
     const ctx = this.ctx, t = this.t;
     ctx.save();
     const ov = ctx.createLinearGradient(0, 0, 0, H);
@@ -2539,19 +2567,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     drawHuman(ctx, foe1, t);
     drawHuman(ctx, hero, t, { pose: FM._pose.P({ lean: 0.05, aB: [0.5, 2.5], aF: [0.35, 2.35], lB: [-0.3, -0.16], lF: [0.32, 0.2] }) });
 
-    // ---- start button ----
-    const pulse = 1 + Math.sin(t * 3) * 0.018;
-    ctx.save();
-    ctx.translate(180, 520); ctx.scale(pulse, pulse);
-    ctx.fillStyle = 'rgba(255,180,80,0.22)';
-    rr(ctx, -112, -34, 224, 68, 34); ctx.fill();
-    const bg = ctx.createLinearGradient(0, -30, 0, 30);
-    bg.addColorStop(0, '#ffd35f'); bg.addColorStop(1, '#d97a1e');
-    ctx.fillStyle = bg; rr(ctx, -104, -28, 208, 56, 28); ctx.fill();
-    ctx.strokeStyle = '#3a1608'; ctx.lineWidth = 4; ctx.stroke();
-    txt(ctx, 'ابدأ الخناقة', 0, 1, { size: 22, weight: 900, color: '#3a1208' });
-    ctx.restore();
-
     // ---- controls ----
     const rows = [
       ['عصاية التحكم', 'امشي في الحتة ولف حوالين العصابة'],
@@ -2569,6 +2584,45 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       y += 50;
     }
     txt(ctx, 'مجاني · من غير إعلانات · بيشتغل من غير نت', 180, 770, { size: 11, weight: 700, color: 'rgba(255,220,180,0.5)' });
+    ctx.restore();
+  };
+
+  // The menu used to repaint the whole scene every frame for a button pulse. Paint it once into a
+  // device-resolution cache and blit that; only the start button is drawn live.
+  Renderer.prototype.drawTitle = function (g) {
+    const ctx = this.ctx, t = this.t;
+    const cw = this.canvas.width, ch = this.canvas.height;
+    const best = g.best || 0;
+    if (!this.titleCache || this.titleCacheW !== cw || this.titleCacheH !== ch || this.titleCacheBest !== best) {
+      if (!this.titleCache) this.titleCache = document.createElement('canvas');
+      this.titleCache.width = cw; this.titleCache.height = ch;
+      const c2 = this.titleCache.getContext('2d');
+      c2.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      c2.translate(this.ox, this.oy);
+      c2.scale(this.scale, this.scale);
+      c2.beginPath(); c2.rect(0, 0, W, H); c2.clip();
+      const keep = this.ctx;
+      this.ctx = c2;
+      this.paintTitleStatic(g);
+      this.ctx = keep;
+      this.titleCacheW = cw; this.titleCacheH = ch; this.titleCacheBest = best;
+    }
+    ctx.save();
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    ctx.drawImage(this.titleCache, 0, 0, this.cssW, this.cssH);
+    ctx.restore();
+
+    // ---- start button: the only thing on this screen that moves ----
+    const pulse = 1 + Math.sin(t * 3) * 0.018;
+    ctx.save();
+    ctx.translate(180, 520); ctx.scale(pulse, pulse);
+    ctx.fillStyle = 'rgba(255,180,80,0.22)';
+    rr(ctx, -112, -34, 224, 68, 34); ctx.fill();
+    const bg = ctx.createLinearGradient(0, -30, 0, 30);
+    bg.addColorStop(0, '#ffd35f'); bg.addColorStop(1, '#d97a1e');
+    ctx.fillStyle = bg; rr(ctx, -104, -28, 208, 56, 28); ctx.fill();
+    ctx.strokeStyle = '#3a1608'; ctx.lineWidth = 4; ctx.stroke();
+    txt(ctx, 'ابدأ الخناقة', 0, 1, { size: 22, weight: 900, color: '#3a1208' });
     ctx.restore();
   };
 
@@ -2685,7 +2739,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     }
 
     if (g.state !== 'title') this.drawHUD(g);
-    if (g.state === 'play') this.drawLastOne(g);
+    if (g.state === 'play') this.drawLastOne(g, dt);
     this.drawBanner(g);
     if (g.state === 'title') this.drawTitle(g);
     else if (g.state === 'upgrade') this.drawUpgrade(g);
@@ -2715,6 +2769,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
+  const BUILD = 'r26 · 04:36';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
@@ -2856,9 +2911,21 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   let last = performance.now(), acc = 0;
   const STEP = 1 / 60;
 
+  // measured on raw wall time, before the simulation's clamp: a counter that cannot report a bad
+  // number is worse than no counter, so nothing here is ever clamped
+  const FPS = { frames: 0, since: last, fps: 0, renderMs: 0, stepMs: 0 };
+  const RATE = { frames: 0, since: last, fps: 0 };
+
   function frame(now) {
-    const dt = Math.min(0.1, (now - last) / 1000);
+    const raw = (now - last) / 1000;
     last = now;
+    const dt = Math.min(0.1, raw);
+
+    FPS.frames++;
+    const el = now - FPS.since;
+    if (el >= 500) { FPS.fps = FPS.frames * 1000 / el; FPS.frames = 0; FPS.since = now; }
+
+    const t0 = performance.now();
     acc += dt;
     let guard = 0;
     while (acc >= STEP && guard < 6) {
@@ -2869,13 +2936,44 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     }
     if (acc > STEP * 6) acc = 0;
     if (g.state === 'gameover' || g.state === 'victory') saveBest();
+    const t1 = performance.now();
     R.render(g, dt);
+    const t2 = performance.now();
+    FPS.stepMs = FPS.stepMs ? FPS.stepMs * 0.9 + (t1 - t0) * 0.1 : (t1 - t0);
+    FPS.renderMs = FPS.renderMs ? FPS.renderMs * 0.9 + (t2 - t1) * 0.1 : (t2 - t1);
     requestAnimationFrame(frame);
   }
 
   window.addEventListener('resize', () => R.resize());
   window.addEventListener('orientationchange', () => setTimeout(() => R.resize(), 120));
   document.addEventListener('visibilitychange', () => { last = performance.now(); acc = 0; });
+
+  /* ---------------- build fingerprint ---------------- */
+  console.info('[فول مان] build ' + BUILD + ' · ' + location.href);
+  window.__TEST = {
+    build: BUILD,
+    state: function () {
+      return {
+        build: BUILD,
+        state: g.state, wave: g.wave, score: g.score,
+        hp: g.player.hp, maxHp: g.player.maxHp,
+        enemies: g.enemies.filter(function (e) { return !e.dead; }).length,
+        remaining: g.remaining ? g.remaining() : null,
+        fps: Math.round(FPS.fps * 10) / 10,
+        renderMs: Math.round(FPS.renderMs * 10) / 10,
+        stepMs: Math.round(FPS.stepMs * 10) / 10,
+        dpr: R.dpr, cssW: R.cssW, cssH: R.cssH
+      };
+    }
+  };
+  (function footer() {
+    const d = document.createElement('div');
+    d.textContent = BUILD;
+    d.style.cssText = 'position:fixed;bottom:2px;left:50%;transform:translateX(-50%);' +
+      'font:700 9px/1 Cairo,system-ui,sans-serif;color:rgba(255,220,180,0.34);' +
+      'letter-spacing:0.04em;pointer-events:none;z-index:5;direction:ltr';
+    document.body.appendChild(d);
+  })();
 
   function begin() {
     if (demo) startRun();
