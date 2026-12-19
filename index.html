@@ -114,46 +114,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   /* ---------------------------------------------------------------- */
   /* entities                                                          */
   /* ---------------------------------------------------------------- */
-  function makePlayer() {
-    return {
-      kind: 'player', x: 180, z: 0.62, vx: 0, vz: 0, face: 1,
-      hp: PSTAT.hp, maxHp: PSTAT.hp,
-      state: 'idle', t: 0, animT: 0,
-      atk: null, chain: 0, chainTimer: 0, queued: false,
-      blockHold: false, blockT: 0, parry: 0,
-      energy: 40, maxEnergy: 100,
-      iframes: 0, flash: 0, hitStun: 0,
-      dmgMul: 1, spdMul: 1, energyMul: 1, parryBonus: 0, chainBonus: 0,
-      heavyCost: HEAVY.cost, crit: 0,
-      dirX: 0, dirZ: 0, dead: false, bob: 0,
-      walkPhase: 0, facingLock: 0
-    };
-  }
-
-  function makeEnemy(type, wave, rng) {
-    const base = ENEMY[type];
-    // gradual ramp: every wave hits a little harder and winds up a little faster
-    const ramp = Math.min(1.45, 1 + (wave - 1) * 0.085);
-    const d = Object.assign({}, base, {
-      dmg: Math.max(1, Math.round(base.dmg * ramp)),
-      wind: +(base.wind * Math.max(0.86, 1 - (wave - 1) * 0.028)).toFixed(3)
-    });
-    const scaleHp = 1 + Math.max(0, wave - 4) * 0.12;
-    const fromLeft = rng() < 0.5;
-    return {
-      kind: 'enemy', type: type, def: d,
-      x: fromLeft ? ARENA_L - 46 : ARENA_R + 46,
-      z: 0.28 + rng() * 0.5,
-      vx: 0, vz: 0, face: fromLeft ? 1 : -1,
-      hp: Math.round(d.hp * scaleHp), maxHp: Math.round(d.hp * scaleHp),
-      state: 'enter', t: 0, animT: 0, walkPhase: 0,
-      atk: null, hitDone: false, stun: 0, flash: 0, iframes: 0,
-      kbx: 0, kbz: 0, dead: false, dying: 0,
-      token: false, think: 0, wander: 0, homeX: 0,
-      bob: 0, enraged: false, special: 0, phase: 0
-    };
-  }
-
   /* ---------------------------------------------------------------- */
   /* audio (synth only, no files)                                      */
   /* ---------------------------------------------------------------- */
@@ -370,13 +330,21 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     };
   }
   function makeEnemy(type, wave, rng) {
-    const d = ENEMY[type];
-    const scaleHp = 1 + Math.max(0, wave - 5) * 0.22;
+    const base = ENEMY[type];
+    // gradual ramp for 1-3, a real step up for 4-6: the player learns first, then fights
+    // waves 1-3 are untouched on purpose; only 4-6 get steeper
+    const LATE = { 4: 1.12, 5: 1.20, 6: 1.32 };
+    const late = LATE[wave] || 1;
+    const d = Object.assign({}, base, {
+      dmg: Math.max(1, Math.round(base.dmg * late)),
+      wind: +(base.wind * (wave >= 4 ? Math.max(0.9, 1 - (wave - 4) * 0.05) : 1)).toFixed(3)
+    });
+    const scaleHp = 1 + Math.max(0, wave - 4) * 0.12;
     const fromLeft = rng() < 0.5;
     return {
       kind: 'enemy', type, def: d,
       x: fromLeft ? -40 : W + 40,
-      z: 0.3 + rng() * 0.45,
+      z: 0.24 + rng() * 0.42,
       face: fromLeft ? 1 : -1,
       hp: Math.round(d.hp * scaleHp), maxHp: Math.round(d.hp * scaleHp),
       state: 'enter', t: 0, animT: 0, walkPhase: 0,
@@ -472,7 +440,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     const u = this.upgradeChoices[i];
     if (u) { u.apply(this.player); this.upgradePicked = u.name; }
     this.state = 'play';
-    this.player.hp = Math.min(this.player.maxHp, this.player.hp + 22);
+    this.player.hp = Math.min(this.player.maxHp, this.player.hp + 30);
     this.nextWave();
   };
 
@@ -577,6 +545,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       if (p.blockT < PSTAT.parryWindow + p.parryBonus) {
         // perfect parry
         p.energy = Math.min(p.maxEnergy, p.energy + 22);
+        p.hp = Math.min(p.maxHp, p.hp + 6);   // a perfect parry gives a little back
         this.stats.parries++;
         this.score += 60;
         this.hitstop = Math.max(this.hitstop, 0.11);
@@ -704,7 +673,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     if (p.state === 'dodge') {
       p.t += dt;
       p.x += p.dodgeVx * dt;
-      p.z = clamp(p.z + p.dodgeVz * dt, 0.05, 0.95);
+      p.z = clamp(p.z + p.dodgeVz * dt, 0.05, 0.74);
       if (p.t > PSTAT.dodgeTime) { p.state = 'idle'; p.t = 0; }
       return;
     }
@@ -770,7 +739,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     if (ix || iz) {
       const len = Math.hypot(ix, iz) || 1;
       p.x += (ix / len) * spd * dt;
-      p.z = clamp(p.z + (iz / len) * spz * dt, 0.04, 0.96);
+      p.z = clamp(p.z + (iz / len) * spz * dt, 0.04, 0.74);
       if (ix) p.face = sign(ix);
       moved = true;
       p.walkPhase += dt * 11;
@@ -865,7 +834,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
           if (e.def.ranged && dist < 90) mvx = -sign(dxp);
           // close to the player's lane once close in x: an enemy that hovers
           // one lane away can never reach, and the wave would never end
-          const wantZ = clamp(Math.abs(dxp) < e.def.range + 30 ? p.z : p.z + e.zOff, 0.06, 0.94);
+          const wantZ = clamp(Math.abs(dxp) < e.def.range + 30 ? p.z : p.z + e.zOff, 0.06, 0.72);
           if (Math.abs(wantZ - e.z) > 0.04) mvz = sign(wantZ - e.z);
           // separation from other enemies
           for (const o of this.enemies) {
@@ -874,7 +843,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
             if (d < 34 && Math.abs(o.z - e.z) < 0.16) mvx -= sign(o.x - e.x) * (d < 18 ? 1.6 : 0.9);
           }
           e.x += mvx * speed * dt;
-          e.z = clamp(e.z + mvz * e.def.spz * dt, 0.05, 0.95);
+          e.z = clamp(e.z + mvz * e.def.spz * dt, 0.05, 0.72);
           e.x = clamp(e.x, ARENA_L + 14, ARENA_R - 14);
           if (mvx || mvz) e.walkPhase += dt * 8;
           // attack decision
