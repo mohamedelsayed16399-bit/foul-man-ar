@@ -102,8 +102,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
 
   const WAVES = [
     ['thug', 'thug', 'thug', 'thug'],
-    ['thug', 'thug', 'thrower', 'thug', 'thug'],
-    ['thug', 'dog', 'brute', 'thug', 'dog', 'thug'],
+    ['thug', 'thug', 'thug', 'thrower'],
+    ['thug', 'dog', 'brute', 'thug', 'thrower', 'thug'],
     ['thug', 'thrower', 'brute', 'dog', 'thug', 'brute', 'thrower'],
     ['saes', 'saes', 'thug', 'brute', 'dog', 'saes', 'thrower', 'saes'],
     ['boss', 'saes', 'brute', 'thrower', 'saes', 'dog']
@@ -445,7 +445,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.waveTimer = 0;
     this.wavePhase = 'spawn';
     this.hurtT = 0; this.hurtDir = 1;
-    this.permits = this.wave <= 1 ? 1 : (this.wave <= 2 ? 2 : 3);
+    // the cap on simultaneous attackers climbs with the wave: three is where a good player stops
+    // being able to block everything, and a flat three through the campaign meant the last wave
+    // before the boss hit no harder than the third
+    this.permits = this.wave <= 1 ? 1 : (this.wave <= 2 ? 2 : (this.wave <= 3 ? 3 : 4));
     this.gapBase = Math.max(0.4, 1.05 - (this.wave - 1) * 0.12);
     this.waveStart = this.time;
     this.stats.waves.push({ wave: this.wave, start: this.time, enemies: def.length });
@@ -3486,7 +3489,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r67 · 13:42';
+  const BUILD = 'r69 · 13:48';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
