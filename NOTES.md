@@ -57,6 +57,11 @@ Every check has a positive control that must fail when the fix is removed:
 | `check-hint.js`    | the dodge hint teaches once, then gets out of the way             | `--nohint`     |
 | `check-pause.js`   | pause freezes the world; no button is see-through                 | `--nopause`    |
 | `check-mute.js`    | the sound switch silences every voice and says which way          | `--nomute`     |
+| `check-endless.js` | endless keeps handing out waves and never runs dry                | `--noendless`  |
+| `check-wave-record.js` | the deepest wave is recorded across runs, not just this one    | `--norecord`   |
+| `check-legend.js`  | the title legend teaches the dodge and the victory panel shows the record | `--nolegend` |
+| `check-badge.js`   | the record plate is measured from its line, opaque, and says أعلى | `--nobadge`  |
+| `check-record.js`  | a run that beats the record says so on the panel                  | `--norecord`   |
 
 ## Build
 
