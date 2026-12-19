@@ -585,7 +585,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         this.score += 60;
         this.hitstop = Math.max(this.hitstop, 0.11);
         this.shake = Math.max(this.shake, 5);
-        this.addText(p.x, feetY(p.z) - 120, 'صد مثالي!', '#8ef0a4', 17);
+        this.addText(p.x, feetY(p.z) - 158, 'صد مثالي!', '#8ef0a4', 17);
         this.addParticles(p.x + p.face * 16, feetY(p.z) - 60, 14, '#9ef7c4', 1.3, 2.8);
         Sfx.parry();
         if (opts.source) { opts.source.state = 'stun'; opts.source.t = 0; opts.source.atk = null; opts.source.token = false; }
@@ -595,7 +595,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       p.hp = Math.max(1, p.hp - chip);   // guarding never kills outright
       this.stats.dmgTaken += chip;
       p.kbx = sign(p.x - fromX) * 30;
-      this.addText(p.x, feetY(p.z) - 110, '-' + chip, '#9ad4ff', 13);
+      this.addText(p.x, feetY(p.z) - 152, '-' + chip, '#9ad4ff', 13);
       Sfx.hit(0.3, 'block');
       if (p.hp <= 0) this.playerDies();
       return;
@@ -616,7 +616,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.punch = Math.max(this.punch, 0.055);
     this.flashScreen = Math.max(this.flashScreen, 0.35);
     this.addParticles(p.x, feetY(p.z) - 58, 10, '#ff7a5c', 1.1, 2.6);
-    this.addText(p.x, feetY(p.z) - 116, '-' + dmg, '#ff8f7a', 16);
+    this.addText(p.x, feetY(p.z) - 154, '-' + dmg, '#ff8f7a', 16);
     Sfx.hit(0.85, 'taken');
     if (p.hp <= 0) this.playerDies();
   };
@@ -1085,7 +1085,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     if (this.state === 'dying') {
       const p = this.player;
       this.dyingT -= dt;
-      p.dying = Math.min(1, p.dying + dt / 0.38);
+      p.dying = Math.min(1, p.dying + dt / 0.62);
       p.t += dt;
       this.time += dt;
       this.updateEnemies(dt * 0.22);        // the street does not stop the instant he does
@@ -1442,6 +1442,14 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
 
   const DOWN_POSE = { lean: 0, head: 0.2, aB: [-1.35, -2.4], aF: [1.0, 0.35], lB: [-0.5, 0.1], lF: [1.05, 0.65] };
 
+  // how far through the fall a fighter is: 0 = still standing (the beat where the X eyes are read)
+  const DEATH_HOLD = 0.72;         // player stays upright for this share of the 0.62s dying ramp
+  function dyingK(f, isPlayer) {
+    if (f.state !== 'dying') return 1;
+    return isPlayer ? clamp((f.dying - DEATH_HOLD) / (1 - DEATH_HOLD), 0, 1) : clamp(f.dying / 0.4, 0, 1);
+  }
+  FM.dyingK = dyingK;
+
   function drawHuman(ctx, f, t, opts) {
     opts = opts || {};
     const type = f.type || 'player';
@@ -1471,7 +1479,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.translate(px, py + (pose.bob || 0));
     ctx.scale(f.face * s, s);
     if (down) {
-      const k = f.state === 'dying' ? clamp(f.dying / 0.4, 0, 1) : 1;
+      // the player holds upright for a beat with the X eyes showing before he goes down
+      const k = dyingK(f, isPlayer);
       ctx.rotate(-1.4 * k);
       ctx.translate(0, -3 * k);
     }
@@ -1727,25 +1736,65 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         ctx.beginPath(); ctx.moveTo(3, -3.2); ctx.lineTo(6.2, -3.2); ctx.lineTo(4.2, -1); ctx.closePath(); ctx.fill();
       }
     }
-    // ---- one shared face for every type and every state -------------------
-    // (sclera + pupil, never a solid hole; ink chosen to survive the hit-whitewash)
+    // ---- one shared face for every type, in three states -------------------
+    // calm: sclera + pupil (never a solid hole). hurt: eyes screwed shut, brows down, mouth open.
+    // dead: X eyes, held still before the body starts to fall.
     const ink = tint ? '#20120f' : '#20140f';
-    ctx.beginPath(); ctx.ellipse(5.0, 0.6, 3.0, 3.3, 0, 0, TAU);
-    ctx.fillStyle = '#fdf7ee'; ctx.fill();
-    ctx.strokeStyle = 'rgba(30,16,12,0.65)'; ctx.lineWidth = 1.0; ctx.stroke();
-    ctx.beginPath(); ctx.arc(5.9, 0.7, 1.5, 0, TAU); ctx.fillStyle = ink; ctx.fill();
-    ctx.beginPath(); ctx.arc(6.5, -0.1, 0.55, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fill();
-    // brow: same weight and ink as the mouth so neither can fade out alone
-    ctx.strokeStyle = tint ? '#20120f' : pal.hair; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(0.8, -4.8); ctx.lineTo(9.4, -3.9); ctx.stroke();
-    // nose
-    ctx.fillStyle = tint ? 'rgba(70,40,32,0.85)' : pal.skin2;
-    ctx.beginPath(); ctx.moveTo(9.6, 0.4); ctx.lineTo(12.4, 2.8); ctx.lineTo(9.2, 3.3); ctx.closePath(); ctx.fill();
-    // moustache + mouth, spread across the lower face
-    ctx.fillStyle = tint ? 'rgba(36,20,16,0.85)' : pal.hair;
-    ctx.beginPath(); ctx.ellipse(6.4, 4.9, 4.3, 1.5, -0.06, 0, TAU); ctx.fill();
-    ctx.strokeStyle = tint ? '#20120f' : 'rgba(60,20,16,0.85)'; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.moveTo(3.4, 9.2); ctx.lineTo(9.6, 8.9); ctx.stroke();
+    const hurtFace = f.state === 'hurt';
+    const deadFace = f.state === 'dying';
+    if (deadFace) {
+      // X eyes: two strokes over each eye, thick enough to read at 360
+      // a pale socket behind the X: dark-on-white reads at 360, dark-on-tan does not
+      ctx.beginPath(); ctx.ellipse(5.0, 0.5, 3.3, 3.5, 0, 0, TAU);
+      ctx.fillStyle = tint ? '#f6ece0' : '#fdf7ee'; ctx.fill();
+      ctx.strokeStyle = ink; ctx.lineWidth = 2.0; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(2.9, -1.6); ctx.lineTo(7.2, 2.6); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(2.9, 2.6); ctx.lineTo(7.2, -1.6); ctx.stroke();
+      ctx.strokeStyle = tint ? '#20120f' : pal.hair; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(0.8, -4.8); ctx.lineTo(9.4, -3.9); ctx.stroke();
+      ctx.fillStyle = tint ? 'rgba(70,40,32,0.85)' : pal.skin2;
+      ctx.beginPath(); ctx.moveTo(9.6, 0.4); ctx.lineTo(12.4, 2.8); ctx.lineTo(9.2, 3.3); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = tint ? 'rgba(36,20,16,0.85)' : pal.hair;
+      ctx.beginPath(); ctx.ellipse(6.4, 4.9, 4.3, 1.5, -0.06, 0, TAU); ctx.fill();
+      // slack, half-open mouth
+      ctx.fillStyle = ink;
+      ctx.beginPath(); ctx.ellipse(6.2, 8.4, 2.0, 1.3, 0, 0, TAU); ctx.fill();
+    } else if (hurtFace) {
+      // eyes screwed shut: the lid closes into a hard downward arc
+      ctx.strokeStyle = ink; ctx.lineWidth = 2.0; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(2.4, 1.5); ctx.quadraticCurveTo(5.1, -2.0, 7.7, 1.3); ctx.stroke();
+      ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.moveTo(3.4, 2.6); ctx.quadraticCurveTo(5.2, 0.6, 7.0, 2.5); ctx.stroke();
+      // brows driven down toward the nose
+      ctx.strokeStyle = tint ? '#20120f' : pal.hair; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(0.4, -5.8); ctx.lineTo(9.2, -2.4); ctx.stroke();
+      ctx.fillStyle = tint ? 'rgba(70,40,32,0.85)' : pal.skin2;
+      ctx.beginPath(); ctx.moveTo(9.6, 0.4); ctx.lineTo(12.4, 2.8); ctx.lineTo(9.2, 3.3); ctx.closePath(); ctx.fill();
+      // moustache rides up over an open mouth
+      ctx.fillStyle = tint ? 'rgba(36,20,16,0.85)' : pal.hair;
+      ctx.beginPath(); ctx.ellipse(6.4, 4.4, 4.3, 1.4, -0.10, 0, TAU); ctx.fill();
+      ctx.fillStyle = ink;
+      ctx.beginPath(); ctx.ellipse(6.1, 7.9, 2.5, 2.0, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = tint ? 'rgba(120,40,36,0.9)' : '#7d2b26';
+      ctx.beginPath(); ctx.ellipse(6.1, 8.5, 1.5, 1.0, 0, 0, TAU); ctx.fill();
+    } else {
+      ctx.beginPath(); ctx.ellipse(5.0, 0.6, 3.0, 3.3, 0, 0, TAU);
+      ctx.fillStyle = '#fdf7ee'; ctx.fill();
+      ctx.strokeStyle = 'rgba(30,16,12,0.65)'; ctx.lineWidth = 1.0; ctx.stroke();
+      ctx.beginPath(); ctx.arc(5.9, 0.7, 1.5, 0, TAU); ctx.fillStyle = ink; ctx.fill();
+      ctx.beginPath(); ctx.arc(6.5, -0.1, 0.55, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fill();
+      // brow: same weight and ink as the mouth so neither can fade out alone
+      ctx.strokeStyle = tint ? '#20120f' : pal.hair; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(0.8, -4.8); ctx.lineTo(9.4, -3.9); ctx.stroke();
+      // nose
+      ctx.fillStyle = tint ? 'rgba(70,40,32,0.85)' : pal.skin2;
+      ctx.beginPath(); ctx.moveTo(9.6, 0.4); ctx.lineTo(12.4, 2.8); ctx.lineTo(9.2, 3.3); ctx.closePath(); ctx.fill();
+      // moustache + mouth, spread across the lower face
+      ctx.fillStyle = tint ? 'rgba(36,20,16,0.85)' : pal.hair;
+      ctx.beginPath(); ctx.ellipse(6.4, 4.9, 4.3, 1.5, -0.06, 0, TAU); ctx.fill();
+      ctx.strokeStyle = tint ? '#20120f' : 'rgba(60,20,16,0.85)'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(3.4, 9.2); ctx.lineTo(9.6, 8.9); ctx.stroke();
+    }
     ctx.restore();
     ctx.restore();
   }
@@ -2858,7 +2907,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r29 · 04:56';
+  const BUILD = 'r30 · 05:08';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
