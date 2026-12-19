@@ -2333,7 +2333,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
 
     // right: score / best / wave
     txt(ctx, String(g.score), 312, 25, { size: 19, weight: 900, color: '#ffe9a8' });
-    txt(ctx, g.best > 0 ? 'أعلى ' + g.best : 'أعلى —', 312, 43, { size: 10.5, weight: 700, color: 'rgba(255,220,180,0.72)' });
+    const newRec = g.best > 0 && g.score > g.best;
+    txt(ctx, (g.best > 0 ? 'أعلى ' + g.best : 'أعلى —') + (newRec ? ' ★' : ''), 312, 43,
+      { size: 10.5, weight: 700, color: newRec ? '#ffd166' : 'rgba(255,220,180,0.72)' });
     ctx.fillStyle = 'rgba(211,58,58,0.9)';
     rr(ctx, 276, 58, 68, 20, 10); ctx.fill();
     txt(ctx, 'الموجة ' + g.wave, 310, 68, { size: 12, weight: 900, color: '#fff3d6' });
@@ -2425,12 +2427,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.beginPath(); ctx.arc(joy.x, joy.y, UI.joy.r - 3, 0, TAU); ctx.fill();
     const kx = joy.x + clamp(joy.kx || 0, -1, 1) * (UI.joy.r - 18);
     const ky = joy.y + clamp(joy.ky || 0, -1, 1) * (UI.joy.r - 18);
-    const kg = ctx.createRadialGradient(kx, ky - 6, 3, kx, ky, 24);
-    kg.addColorStop(0, 'rgba(255,240,210,0.95)');
-    kg.addColorStop(1, 'rgba(210,150,90,0.75)');
-    ctx.fillStyle = kg;
+    // knob: flat disc with a thin light ring, drawn the way the buttons are
+    ctx.fillStyle = 'rgba(26,16,20,0.88)';
     ctx.beginPath(); ctx.arc(kx, ky, 24, 0, TAU); ctx.fill();
-    ctx.strokeStyle = 'rgba(90,50,30,0.8)'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,235,200,0.85)'; ctx.lineWidth = 2.2; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,235,200,0.30)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(kx, ky, 13, 0, TAU); ctx.stroke();
     ctx.restore();
 
     const btn = (b, pressed, k, color, label, sub) => {
@@ -2707,6 +2709,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       g.waveQueue = [];
       g.wavePhase = 'clear';
       g.waveTimer = 1.2;
+      g.banner = null; g.bannerT = 0; g.bannerQueue = [];   // never announce wave 1 while sitting on wave 5
     }
   }
 
@@ -2829,7 +2832,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       guard++;
     }
     if (acc > STEP * 6) acc = 0;
-    if (g.score > g.best) { g.best = g.score; }
     if (g.state === 'gameover' || g.state === 'victory') saveBest();
     R.render(g, dt);
     requestAnimationFrame(frame);
