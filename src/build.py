@@ -1,5 +1,5 @@
 import io, re, time
-ROUND = 'r115'
+ROUND = 'r116'
 stamp = '%s · %s' % (ROUND, time.strftime('%H:%M'))
 src = open('index.html', encoding='utf-8').read()
 for f in ['game.js', 'render.js', 'boot.js']:

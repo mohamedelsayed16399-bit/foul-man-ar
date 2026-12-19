@@ -391,6 +391,13 @@
     ctx.restore();
   }
 
+  /* the street's own light, per fighter. The lamps hang over the middle of the street, so a man
+     standing left of centre is lit from his right and a man right of centre from his left. This is
+     the difference between men standing in an alley and cutouts pasted on a background: the rim on
+     each body follows the light that is actually in the room, not the camera. */
+  const LAMP_X = 200;
+  function lampSideOf(f) { return (f.x < LAMP_X ? 1 : -1) * (f.face || 1); }
+
   function drawHuman(ctx, f, t, opts) {
     opts = opts || {};
     const type = f.type || 'player';
@@ -473,11 +480,17 @@
       ctx.beginPath();
       ctx.moveTo(-24, shY - 6); ctx.lineTo(-3, shY - 6); ctx.lineTo(-2, hipY + 10); ctx.lineTo(-24, hipY + 10);
       ctx.closePath(); ctx.fill();
-      // rim light on the lit edge
-      ctx.strokeStyle = 'rgba(255,235,200,0.5)'; ctx.lineWidth = 1.6;
+      // rim light on the lit edge, on whichever side the lamps are
+      const tl = lampSideOf(f);
+      ctx.strokeStyle = 'rgba(255,235,200,0.55)'; ctx.lineWidth = 1.7;
       ctx.beginPath();
-      ctx.moveTo(shX + SW - 1.5, shY + 5);
-      ctx.quadraticCurveTo(SW - 1, shoulderY + 14, HW - 1.5, hipY + 4);
+      ctx.moveTo(shX + tl * (SW - 1.5), shY + 5);
+      ctx.quadraticCurveTo(tl * (SW - 1), shoulderY + 14, tl * (HW - 1.5), hipY + 4);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(60,68,104,0.38)'; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(shX - tl * (SW - 1.5), shY + 6);
+      ctx.quadraticCurveTo(-tl * (SW - 1), shoulderY + 15, -tl * (HW - 1.5), hipY + 5);
       ctx.stroke();
       // collar
       ctx.fillStyle = 'rgba(0,0,0,0.28)';
@@ -623,9 +636,16 @@
     ctx.fillStyle = C(pal.skin); ctx.fill();
     ctx.strokeStyle = pal.dark; ctx.lineWidth = 2.2; ctx.stroke();
     if (!tint) {
-      // rim light
-      ctx.strokeStyle = 'rgba(255,240,210,0.45)'; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.arc(1, -1, 10.4, -1.1, 0.35); ctx.stroke();
+      // rim light on the side the lamps are, and a cool edge on the side they are not
+      const lx = lampSideOf(f);
+      ctx.strokeStyle = 'rgba(255,236,196,0.60)'; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(1, -1, 10.4, lx > 0 ? -1.15 : Math.PI - 0.35, lx > 0 ? 0.35 : Math.PI + 1.15);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(74,84,126,0.42)'; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(1, -1, 10.1, lx > 0 ? Math.PI - 0.45 : -1.25, lx > 0 ? Math.PI + 1.25 : 0.45);
+      ctx.stroke();
       // ear
       ctx.beginPath(); ctx.ellipse(-8.6, 1.2, 2.8, 3.4, 0.1, 0, TAU);
       ctx.fillStyle = pal.skin2; ctx.fill();
@@ -1377,6 +1397,25 @@
       ctx.fillStyle = cg;
       ctx.beginPath(); ctx.ellipse(b[0] + b[1] * 0.3, 412, b[1], b[2], 0, 0, TAU); ctx.fill();
     }
+    // the lamps over the street put their light on the ground, not only in the air: three warm
+    // pools with a real falloff, so the road under a lamp is not the same value as the road under
+    // an awning. baked once, so the cost is at load and not on the frame.
+    for (const L of [[104, 0.34], [212, 0.24], [296, 0.17]]) {
+      const pg = ctx.createRadialGradient(L[0], 470, 4, L[0], 470, 124);
+      pg.addColorStop(0, 'rgba(255,198,122,' + L[1].toFixed(2) + ')');
+      pg.addColorStop(0.45, 'rgba(255,182,112,' + (L[1] * 0.42).toFixed(3) + ')');
+      pg.addColorStop(1, 'rgba(255,170,100,0)');
+      ctx.fillStyle = pg;
+      ctx.beginPath(); ctx.ellipse(L[0], 470, 124, 60, 0, 0, TAU); ctx.fill();
+    }
+    // the workshop sign is lit, so it spills onto the wall it hangs on and the boxes under it
+    const signGlow = ctx.createRadialGradient(178, 278, 6, 178, 278, 96);
+    signGlow.addColorStop(0, 'rgba(120,240,190,0.30)');
+    signGlow.addColorStop(0.45, 'rgba(92,212,172,0.12)');
+    signGlow.addColorStop(1, 'rgba(80,200,160,0)');
+    ctx.fillStyle = signGlow;
+    ctx.beginPath(); ctx.ellipse(178, 292, 96, 80, 0, 0, TAU); ctx.fill();
+
     const pool = ctx.createRadialGradient(300, 430, 10, 300, 430, 160);
     pool.addColorStop(0, 'rgba(255,190,120,0.22)');
     pool.addColorStop(1, 'rgba(255,190,120,0)');
@@ -1744,6 +1783,25 @@
       ctx.beginPath(); ctx.moveTo(-6, -30); ctx.lineTo(-6, 2); ctx.moveTo(6, -30); ctx.lineTo(6, 2); ctx.stroke();
       ctx.restore();
     }
+
+    // a stack of crates at the very front of the frame. The camera stands behind it, so it gives
+    // the alley a near edge: without something closer than the fighters, everything reads as one
+    // flat wall of stuff at the same distance.
+    (function frontStack() {
+      const bx = 8, by = 620;
+      ctx.save();
+      for (let i = 0; i < 3; i++) {
+        const w = 54 - i * 6, h = 30, x = bx + i * 3, y = by - i * 34;
+        ctx.fillStyle = 'rgba(26,16,20,0.96)';
+        rr(ctx, x, y, w, h, 3); ctx.fill();
+        // the top rail takes the lamp light; the face below it stays almost black
+        ctx.strokeStyle = 'rgba(255,190,120,0.30)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(x + 2, y + 1.5); ctx.lineTo(x + w - 2, y + 1.5); ctx.stroke();
+        ctx.strokeStyle = 'rgba(8,4,8,0.9)'; ctx.lineWidth = 2;
+        rr(ctx, x, y, w, h, 3); ctx.stroke();
+      }
+      ctx.restore();
+    })();
 
     // pickups
     for (const k of g.pickups) {
