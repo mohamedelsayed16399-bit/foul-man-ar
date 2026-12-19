@@ -1451,6 +1451,25 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         if (hpFrac < 0.3 && e.phase === 1) { e.phase = 2; this.bossSlam(e); this.summonAdds(e); }
       }
     }
+    // bodies do not merge: every fighter keeps a minimum gap from every other, resolved after they
+    // have all moved, so a crowd reads as men standing next to each other instead of one creature
+    // with several heads. The gap is smaller than a body, so it pushes without shoving anyone out
+    // of reach: you can still be surrounded, you just cannot be inside somebody.
+    for (let i = 0; i < this.enemies.length; i++) {
+      const a = this.enemies[i];
+      if (a.dead || a.state === 'dying') continue;
+      for (let j = i + 1; j < this.enemies.length; j++) {
+        const b = this.enemies[j];
+        if (b.dead || b.state === 'dying') continue;
+        if (Math.abs(a.z - b.z) > 0.2) continue;
+        const need = 20 + (a.def && a.def.low ? 18 : 0) + (b.def && b.def.low ? 18 : 0) - Math.abs(b.x - a.x);
+        if (need > 0) {
+          const dir = b.x >= a.x ? 1 : -1;
+          a.x = clamp(a.x - dir * need * 0.5, ARENA_L + 2, ARENA_R - 2);
+          b.x = clamp(b.x + dir * need * 0.5, ARENA_L + 2, ARENA_R - 2);
+        }
+      }
+    }
     // cleanup
     this.enemies = this.enemies.filter(e => !(e.dead && e.dying > 1.6));
   };
@@ -2207,6 +2226,22 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
 
     // shadow: darkest where the shoes meet the street, thinning away from the light
     contactShadow(ctx, px, py + 1.5, 22 * s, 7 * s, 0.52);
+    // a man on the floor casts a man-shaped shadow, lying along the street. Without it, a body half
+    // hidden behind the crowd reads as a head on the ground with nothing attached to it.
+    if (down) {
+      const kd = dyingK(f, isPlayer);
+      const ang = (fallDir || -DOWN_ANGLE) * kd;
+      const reach = DOWN_REACH * s * Math.abs(Math.sin(ang));
+      if (kd > 0.25 && reach > 12) {
+        ctx.save();
+        ctx.globalAlpha = 0.34 * kd;
+        ctx.fillStyle = '#0d0806';
+        ctx.beginPath();
+        ctx.ellipse(px + f.face * reach * 0.5, py + 2.5, reach * 0.62 + 18 * s, 9 * s, 0, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
 
     ctx.save();
     ctx.translate(px, py + (pose.bob || 0));
@@ -2895,6 +2930,38 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     night.addColorStop(0.55, 'rgba(40,14,40,0.55)');
     night.addColorStop(1, 'rgba(120,40,30,0.18)');
     ctx.fillStyle = night; ctx.fillRect(0, 0, W, 470);
+
+    // the alley has a street behind it, not a painted wall: a second row of buildings, further off,
+    // lower contrast and slightly desaturated, so the awnings hang in front of something
+    ctx.save();
+    for (let i = 0; i < 8; i++) {
+      const bx = -14 + i * 50, bw = 40 + hash01(i, 61) * 22;
+      const by = 198 + hash01(i, 62) * 40;
+      ctx.fillStyle = i % 2 ? 'rgba(58,50,80,0.62)' : 'rgba(48,42,68,0.66)';
+      ctx.fillRect(bx, by, bw, 302 - by);
+      ctx.fillStyle = 'rgba(30,26,44,0.55)';
+      ctx.fillRect(bx - 2, by - 5, bw + 4, 6);
+      // far windows: a few dim lights, no detail
+      for (let wy = by + 12; wy < 288; wy += 17) {
+        for (let wx = bx + 6; wx < bx + bw - 8; wx += 14) {
+          const lit = hash01(i * 13 + wx, wy);
+          if (lit > 0.72) {
+            ctx.fillStyle = 'rgba(255,206,140,' + (0.14 + lit * 0.16).toFixed(3) + ')';
+            ctx.fillRect(wx, wy, 6, 8);
+          } else {
+            ctx.fillStyle = 'rgba(20,16,30,0.35)';
+            ctx.fillRect(wx, wy, 6, 8);
+          }
+        }
+      }
+    }
+    // haze sits between that row and the awnings: distance, not fog
+    const hz = ctx.createLinearGradient(0, 190, 0, 330);
+    hz.addColorStop(0, 'rgba(126,116,158,0.04)');
+    hz.addColorStop(0.65, 'rgba(126,116,158,0.30)');
+    hz.addColorStop(1, 'rgba(120,110,152,0.10)');
+    ctx.fillStyle = hz; ctx.fillRect(0, 190, W, 140);
+    ctx.restore();
 
     // awnings: striped canvas over the shopfronts, alternating so the row reads as a market
     const awn = [[4, 300, 74], [86, 306, 62], [156, 298, 70], [234, 304, 58], [300, 300, 62]];
@@ -3634,7 +3701,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     const list = [];
     for (const e of g.enemies) list.push(e);
     if (!g.player.dead || g.player.hp > 0 || g.state === 'dying') list.push(g.player);
-    const floor = f => (f.dead || f.state === 'down') ? 0 : (f.type === 'dog' ? 0.6 : 1);
+    const floor = f => (f.dead || f.state === 'down' || f.state === 'dying') ? 0 : (f.type === 'dog' ? 0.6 : 1);
     list.sort((a, b) => (floor(a) - floor(b)) || (a.z - b.z));
 
     for (const f of list) {
@@ -4635,7 +4702,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r116 · 20:15';
+  const BUILD = 'r117 · 20:20';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
