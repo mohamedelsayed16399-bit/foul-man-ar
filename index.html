@@ -1432,7 +1432,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         }
         case 'down': {
           e.t += dt;
-          if (e.t > 0.55) { e.state = 'chase'; e.t = 0; e.token = false; }
+          // he stays on the floor long enough to be seen getting up: the rise is drawn, not popped
+          if (e.t > 0.62) { e.state = 'chase'; e.t = 0; e.token = false; }
           break;
         }
         case 'stun': {
@@ -2150,11 +2151,17 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
      single silhouette - feet, legs, hips, torso and head in one path - filled in the fighter's own
      colours and outlined once, around the whole union. The head is drawn smaller than the standing
      head for the same reason: seen lying on the ground, a head is not the width of a torso. */
-  function drawFallen(ctx, f, pal, C) {
+  function drawFallen(ctx, f, pal, C, rise) {
     const face = f.face || 1;
+    rise = clamp(rise || 0, 0, 1);
     const HEAD_R = 8.5, TORSO_TOP = -44, HIPS = -22, FEET = 0;
     ctx.save();
     ctx.scale(face, 1);
+    // getting up is a pose, not a rotation of the standing body: the shape stays the same silhouette
+    // and tips up on one arm, the legs shortening under it as the weight comes off the ground
+    ctx.translate(0, -rise * 3);
+    ctx.rotate(-rise * 0.95);
+    ctx.scale(1 - rise * 0.30, 1);
     // one silhouette: the outline goes round the union, so no seam can open between the parts
     const path = () => {
       ctx.beginPath();
@@ -2192,6 +2199,13 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.lineTo(0, TORSO_TOP - 4);
     ctx.closePath();
     ctx.fillStyle = pal.hair; ctx.fill();
+    if (rise > 0.15) {
+      // the arm he is pushing up on, from the shoulder down to the street
+      ctx.strokeStyle = pal.skin2; ctx.lineWidth = 5.5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(4, TORSO_TOP + 6); ctx.lineTo(9, FEET - 1); ctx.stroke();
+      ctx.strokeStyle = pal.dark; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(4, TORSO_TOP + 6); ctx.lineTo(9, FEET - 1); ctx.stroke();
+    }
     // one outline around the whole body
     path();
     ctx.strokeStyle = pal.dark; ctx.lineWidth = 2.2; ctx.lineJoin = 'round'; ctx.stroke();
@@ -2352,10 +2366,13 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     // flat on the street the assembled body does not read: draw it as one shape instead
     if (down && !FM.SKIP_FALLEN) {   // SKIP_FALLEN is the negative control for qa/check-down.js
       const kf = dyingK(f, isPlayer);
-      if (kf > 0.5) {
-        ctx.globalAlpha = Math.min(1, (kf - 0.5) / 0.35);
-        drawFallen(ctx, f, pal, C);
+      // going down: the same silhouette tips from a crouch to flat as the fall completes
+      // getting up: it tips back up on one arm. No frame in between is the assembled standing body
+      // rotated through an angle, which is what used to read as a head and a shoe.
+      const rise = f.state === 'down' ? clamp((f.t - 0.30) / 0.28, 0, 1) : (1 - kf);
+      if (kf > 0.30 || rise > 0) {
         ctx.globalAlpha = 1;
+        drawFallen(ctx, f, pal, C, rise);
         ctx.restore();
         return;
       }
@@ -4813,7 +4830,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r125 · 20:45';
+  const BUILD = 'r126 · 20:48';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
