@@ -67,6 +67,8 @@ Every check has a positive control that must fail when the fix is removed:
 | `check-audit.py`   | every screen at 360x800: nothing cut off, no label under 12px, every line at 4.5:1, no two visible lines sharing space | `--control` |
 | `check-telegraph.js` | every enemy wind-up starts on screen (the "!" and the body)     | `--offscreen`  |
 | `check-reaction.js`  | every attack at every wave leaves a human-sized window from the "!" to the hit | `--tight` |
+| `check-parry.js`     | a perfect parry damages the attacker and does not build the combo | `--nocounter` |
+| `check-blur.py`      | losing focus pauses the fight and nothing moves while away        | `--control`    |
 | `check-opening.js` | the first 30 s: first enemy, first punch, first hit, first KO, dead air | the old 1.1 s / 0.35 s pacing runs automatically and must fail |
 | `check-perf.py`    | a frame at 360x800 dpr 2 draws inside the 16.7 ms budget                | the same draw at 4x the pixels must cost at least twice as much |
 
@@ -179,6 +181,27 @@ it printed is not the number of something else.** The logo measured 1.27:1 becau
 its rim; the combo pill measured 2.2:1 because the ring sampled the street outside the plate; the
 mid-rung gate read luck because a 40% floor sat on a 38% truth. Each one reported a defect that was
 not there, and each would have sent the next person to fix the wrong file.
+
+## Leaving the game (r90)
+
+The fight kept running when the player left it: there was a `visibilitychange` handler, but all it
+did was reset the frame clock, and there was no `blur` handler at all. Measured with the wiring
+stripped out, seven seconds away cost **6.667 s of game clock and 28 hp** - the player came back to
+a body they never saw die. The game now pauses on `blur` and on a hidden tab, and the way back is
+the pause screen's own resume button: an explicit tap, not a surprise. `check-blur.py` proves it
+(0.000 s moved, 0 hp lost) and the control strips the wiring and reproduces the 28 hp.
+
+## The parry throws the blow back (r90)
+
+A perfect parry used to only stun. Against the fastest enemy that made the best play *not to parry*:
+the stun kept the dog alive, the wave dragged, and the damage landed anyway - the reward was
+backwards. A parry now damages the attacker for 2.5x the blow it stopped (`parryCounter`), and
+deliberately does not touch the combo or the energy: a guard that farms finishers is a different
+game. `check-parry.js` holds both halves, and the control removes the counter.
+
+Balance after both: masher 0/40, never-guard 10/40, mid 17/40, perfect 30/40 (it was 24/40 with the
+fair dog window and no counter, 33/40 before the dog was fixed at all). The middle and top rungs are
+both better than where this started, and the masher still cannot win.
 
 ## The window a blow gives you (r88)
 
