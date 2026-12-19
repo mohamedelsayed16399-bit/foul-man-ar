@@ -315,6 +315,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.time = 0;
     this.hitstop = 0;
     this.dodgeCd = 0;
+    this.script = null;      // set by a script, or by the page as window.__fm.input
     this.shake = 0;
     this.punch = 0;
     this.slowmo = 0;
@@ -656,6 +657,31 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   };
 
   /* ---------------- player ---------------- */
+  /* The scripted input channel.
+
+     A run that cannot be repeated is not a measurement, and a synthetic DOM event is a poor way to
+     hold a button: it is untrusted, and a held button is exactly what a real run needs. So the game
+     reads an explicit channel every frame, next to the keyboard and the thumb.
+
+     What it covers: steer (-1..1 across), throttle (-1..1 in depth), punch, heavy, block (held while
+     the number is above zero), and dodge (a one-shot request, cleared when it fires).
+     What it does NOT cover: it cannot set the score, the health or the wave, cannot start a run,
+     cannot pick an upgrade, and cannot skip a stage. It writes the four play inputs and nothing
+     else. It is an input, not a back door. */
+  Engine.prototype.applyScript = function () {
+    const s = this.script;
+    if (!s) return;
+    if (s.steer) this.input.x = clamp(s.steer, -1, 1);
+    if (s.throttle) this.input.z = clamp(s.throttle, -1, 1);
+    if (s.punch > 0) this.input.punch = true;
+    if (s.heavy > 0) this.input.heavy = true;
+    if (s.block > 0) this.input.block = true;
+    if (s.dodge > 0) {
+      s.dodge = 0;
+      this.tryDodge(this.input.x || (this.player.face || 1), this.input.z || 0);
+    }
+  };
+
   Engine.prototype.pressStart = function () {
     const p = this.player;
     if (p.dead) return;
@@ -1183,6 +1209,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     if (this.dodgeCd > 0) this.dodgeCd -= dt;
     this.tickBanner(dt);
 
+    if (this.script) this.applyScript();       // the scripted channel is read like any other input
     if (this.bot) this.applyBot(d);
 
     this.updatePlayer(d);
@@ -3150,7 +3177,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r42 · 08:26';
+  const BUILD = 'r43 · 08:29';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
@@ -3165,7 +3192,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   g.joy = { x: FM.UI.joy.x, y: FM.UI.joy.y, active: false, kx: 0, ky: 0 };
   g.btns = { punch: false, heavy: false, block: false };
   g.upgradePress = -1;
-  window.__fm = { g: g, R: R };
+  // the scripted input channel (see Engine.prototype.applyScript). a script sets numbers here and
+  // the game reads them every frame, the same way it reads a held key.
+  g.script = { steer: 0, throttle: 0, punch: 0, heavy: 0, block: 0, dodge: 0 };
+  window.__fm = { g: g, R: R, input: g.script };
 
   // the record has to survive closing the tab, not only a finished run: persist the highest score
   // seen, and never rewrite the same number twice
