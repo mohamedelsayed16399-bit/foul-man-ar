@@ -1409,7 +1409,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
           e.t += dt;
           e.x += e.face * 430 * dt;
           e.walkPhase += dt * 16;
-          if (!e.atk.hit && !p.dead && Math.abs(p.x - e.x) < 28 && Math.abs(p.z - e.z) < 0.2) {
+          // The charge is the one blow the street tells you about, and stepping out of its lane is
+          // the dodge it advertises - so its lane has to be narrower than the room the player has.
+          // At 0.2 a general who squared up anywhere past the middle of the street could not be
+          // stepped out of at all: the player's depth tops out at 0.52, leaving 0.12 of daylight.
+          if (!e.atk.hit && !p.dead && Math.abs(p.x - e.x) < 28 && Math.abs(p.z - e.z) < 0.10) {
             e.atk.hit = true;
             this.hitPlayer(e.atk.spec.dmg, e.x, { source: e });
           }
@@ -1525,6 +1529,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     // 0.62 s of wind-up, the same tell the street already uses for every other blow, and then the
     // dash: long enough that a player who moves out of the lane is out of it, not lucky
     e.state = 'wind'; e.t = 0; e.token = true;
+    // he squares up on the player's lane, but never so near the near edge that the step out of it
+    // has nowhere to go: from 0.40 the player still has 0.12 of street to step into, and the
+    // 0.62 s tell is the time to do it
+    e.z = clamp(p.z, 0.16, 0.40);
     e.face = sign(p.x - e.x) || e.face;
     e.atk = { spec: { wind: 0.62, act: 1.1, rec: 0.4, dmg: e.def.dmg + 3, range: 999, charge: true }, hit: false, t: 0 };
     Sfx.tell();
@@ -4776,7 +4784,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         ctx.restore();
       }
     }
-    if (g.state !== 'title') this.drawHUD(g);
+    // The HUD is the live fight's furniture. Under the pause overlay it was the one bright thing on a
+    // dimmed screen, floating above the panel as if the fight were still running; the panel already
+    // repeats the wave and the score, so the HUD simply steps out while the game is paused.
+    if (g.state !== 'title' && (g.state !== 'paused' || FM.SHOW_HUD_WHEN_PAUSED)) this.drawHUD(g);
     if (g.state === 'play' || g.state === 'dying') this.drawPauseButton(g);
     if (g.state === 'paused') this.drawPaused(g);
     if (g.state === 'play') this.drawLastOne(g, dt);
@@ -4841,7 +4852,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r128 · 21:12';
+  const BUILD = 'r131 · 21:23';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
@@ -5010,6 +5021,26 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     onDown(ev); onUp(ev);
   };
 
+  // qa/check-latch.js needs a press and a release as separate events, because the defect it looks
+  // for lives exactly between them: an assign on down that nothing ever undoes.
+  FM.__hold = function (x, y, id) {
+    const sc = (isFinite(R.scale) && R.scale > 0) ? R.scale : 1;
+    const ox = isFinite(R.ox) ? R.ox : 0, oy = isFinite(R.oy) ? R.oy : 0;
+    onDown({ pointerId: id || 71, clientX: ox + x * sc, clientY: oy + y * sc, preventDefault() {} });
+  };
+  FM.__move = function (x, y, id) {
+    const sc = (isFinite(R.scale) && R.scale > 0) ? R.scale : 1;
+    const ox = isFinite(R.ox) ? R.ox : 0, oy = isFinite(R.oy) ? R.oy : 0;
+    onMove({ pointerId: id || 71, clientX: ox + x * sc, clientY: oy + y * sc, preventDefault() {} });
+  };
+  FM.__release = function (x, y, id) {
+    const sc = (isFinite(R.scale) && R.scale > 0) ? R.scale : 1;
+    const ox = isFinite(R.ox) ? R.ox : 0, oy = isFinite(R.oy) ? R.oy : 0;
+    onUp({ pointerId: id || 71, clientX: ox + x * sc, clientY: oy + y * sc, preventDefault() {} });
+  };
+  FM.__key = function (k, down) { keys[String(k).toLowerCase()] = !!down; };
+  FM.__read = function () { readKeys(); return g.input; };
+
   window.addEventListener('keydown', e => {
     const k = e.key.toLowerCase();
     if (!keys[k]) {                      // a fresh press, not a held-key repeat
@@ -5046,6 +5077,22 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     g.input.heavy = g.btns.heavy || !!keys['k'] || !!keys['x'];
     g.input.block = g.btns.block || !!keys['l'] || !!keys['c'] || !!keys['shift'];
   }
+
+  /* A held input whose release never arrives latches the control on: alt-tab while walking, a phone
+     call over the game, the browser stealing the gesture, a finger lifted off the canvas. Nothing in
+     this layer reads a stale value once these fire, so every one of them zeroes the whole input. */
+  function clearInput() {
+    if (FM.LEGACY_LATCH) return;         // the control: the old behaviour, where only a release cleared
+    for (const k in keys) keys[k] = false;
+    g.btns.punch = false; g.btns.heavy = false; g.btns.block = false;
+    g.joy.active = false; g.joy.kx = 0; g.joy.ky = 0;
+    g.input.x = 0; g.input.z = 0;
+    g.input.punch = false; g.input.heavy = false; g.input.block = false;
+    pointers.clear();
+  }
+  FM.__clearInput = clearInput;
+  window.addEventListener('blur', clearInput);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) clearInput(); });
 
   /* ---------------- loop ---------------- */
   let last = performance.now(), acc = 0;
