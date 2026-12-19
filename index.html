@@ -624,8 +624,13 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     // the cap on simultaneous attackers climbs with the wave: three is where a good player stops
     // being able to block everything, and a flat three through the campaign meant the last wave
     // before the boss hit no harder than the third
-    this.permits = this.wave <= 1 ? 1 : (this.wave <= 2 ? 2 : (this.wave <= 3 ? 3 : (this.wave <= 4 ? 4 : (this.wave === 5 ? 5 : 6))));
-    this.gapBase = Math.max(0.4, 1.05 - (this.wave - 1) * 0.12);
+    // three men in your face at once is a brawl; six is a wall of backs with nothing readable in it.
+    // The crowd beyond the three holds off-screen and steps in as the front falls, so every wave is
+    // still the same number of men to beat - they just arrive two and three at a time.
+    this.permits = Math.min(3, this.wave);
+    // fewer men at once means the men in front must be busier: the gap between their openings
+    // shortens with the wave so the pressure curve stays where the ladder had it
+    this.gapBase = Math.max(0.40, 0.95 - (this.wave - 1) * 0.11);
     this.waveStart = this.time;
     this.stats.waves.push({ wave: this.wave, start: this.time, enemies: def.length });
     // the warning follows the wave's actual line-up, not the wave number: the boss sits in wave 6
@@ -1453,16 +1458,19 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     }
     // bodies do not merge: every fighter keeps a minimum gap from every other, resolved after they
     // have all moved, so a crowd reads as men standing next to each other instead of one creature
-    // with several heads. The gap is smaller than a body, so it pushes without shoving anyone out
-    // of reach: you can still be surrounded, you just cannot be inside somebody.
+    // with several heads. The gap is about a body's width, so shoulders can touch and silhouettes
+    // cannot merge. A man mid-swing, stunned or on the floor is left alone: shoving him would move
+    // the hitbox his swing was aimed with, and his punch would whiff for no visible reason.
+    const STUCK = f => f.dead || f.state === 'dying' || f.state === 'down' || f.state === 'wind'
+      || f.state === 'act' || f.state === 'stun';
     for (let i = 0; i < this.enemies.length; i++) {
       const a = this.enemies[i];
-      if (a.dead || a.state === 'dying') continue;
+      if (STUCK(a)) continue;
       for (let j = i + 1; j < this.enemies.length; j++) {
         const b = this.enemies[j];
-        if (b.dead || b.state === 'dying') continue;
+        if (STUCK(b)) continue;
         if (Math.abs(a.z - b.z) > 0.2) continue;
-        const need = 20 + (a.def && a.def.low ? 18 : 0) + (b.def && b.def.low ? 18 : 0) - Math.abs(b.x - a.x);
+        const need = 44 + (a.def && a.def.low ? 18 : 0) + (b.def && b.def.low ? 18 : 0) - Math.abs(b.x - a.x);
         if (need > 0) {
           const dir = b.x >= a.x ? 1 : -1;
           a.x = clamp(a.x - dir * need * 0.5, ARENA_L + 2, ARENA_R - 2);
@@ -4702,7 +4710,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r117 · 20:20';
+  const BUILD = 'r118 · 20:26';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
