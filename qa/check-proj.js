@@ -7,9 +7,15 @@
    The strong claim is the last one: every point of damage a thrown object deals lands on a frame
    where that object was on screen, at the player's position. Damage from nothing cannot pass.
 
+   The arena is pinned too: the throw's flight time is measured across it, so a wider or narrower
+   arena changes what "long enough to read" means. An audit narrowed it by 18 px and this file caught
+   that one by luck; it now says so on purpose.
+
    Run: node check-proj.js            (exit 0 = drawn == simulated, and no hit from an unseen object)
         node check-proj.js --nodraw   (positive control: the drawing is removed; the same
-                                       assertions must then fail) */
+                                       assertions must then fail)
+        node check-proj.js --moved    (positive control: the arena is moved at runtime; the geometry
+                                       pin must fail) */
 const G = require('../src/game.js');
 const FM = G.FM || G;
 globalThis.FM = FM;
@@ -28,6 +34,9 @@ if (NODRAW) R.drawProjectiles = function () { this.projDraws = []; };   // the c
 
 const DT = 1 / 60;
 const fails = [];
+const MOVED = process.argv.includes('--moved');
+if (MOVED) FM.ARENA_R = 264;
+if (FM.ARENA_L !== 78 || FM.ARENA_R !== 282) fails.push('the arena is ' + FM.ARENA_L + '..' + FM.ARENA_R + ', the throw was measured at 78..282');
 const ok = (c, m) => { if (!c) fails.push(m); };
 
 function fresh() {

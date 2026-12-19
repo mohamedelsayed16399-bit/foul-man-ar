@@ -8,9 +8,18 @@
    this file reads that list and nothing else. A rect copied into a test can drift away from the
    drawing while the test stays green; a rect the drawing registers cannot.
 
-   Run: node check-layout.js            (exit 0 = every gap >= 6 px, every text >= 11 px)
+   The geometry is pinned as well, because every measurement below is made inside it. An audit
+   mutated the arena and the ground line and this check passed both times: it measured the drawing
+   against the drawing's own constants, so moving the world moved the expectation with it. The four
+   numbers the layout was designed and measured at are now asserted directly.
+
+   Run: node check-layout.js            (exit 0 = every gap >= 6 px, every text >= 11 px, and the
+                                        arena is the arena the layout was measured in)
         node check-layout.js --tight   (positive control: the pause button is moved onto the hint
-                                        strip, and the check must fail) */
+                                        strip, and the check must fail)
+        node check-layout.js --moved   (positive control: the arena is moved at runtime, and the
+                                        geometry pin must fail - the mutation an audit proved was
+                                        invisible to this file) */
 const G = require('../src/game.js');
 const FM = G.FM || G;
 globalThis.FM = FM;
@@ -40,6 +49,21 @@ const TIGHT = process.argv.includes('--tight');
 if (TIGHT) FM.UI.pause.x = 300;          // the control: the pause button lands on the hint strip
 
 const fails = [];
+const MOVED = process.argv.includes('--moved');
+
+/* the four numbers this layout was designed and measured at. feetY(0) and feetY(1) are the ground
+   line and the near edge, read through the renderer's own function rather than a copied constant. */
+const GEO = { ARENA_L: 78, ARENA_R: 282, groundTop: 450, groundBottom: 640 };
+function geometryPin() {
+  const bad = [];
+  if (FM.ARENA_L !== GEO.ARENA_L) bad.push('the arena starts at ' + FM.ARENA_L + ', the layout was measured at ' + GEO.ARENA_L);
+  if (FM.ARENA_R !== GEO.ARENA_R) bad.push('the arena ends at ' + FM.ARENA_R + ', the layout was measured at ' + GEO.ARENA_R);
+  if (FM.feetY(0) !== GEO.groundTop) bad.push('the ground line is ' + FM.feetY(0) + ', the layout was measured at ' + GEO.groundTop);
+  if (FM.feetY(1) !== GEO.groundBottom) bad.push('the near edge is ' + FM.feetY(1) + ', the layout was measured at ' + GEO.groundBottom);
+  return bad;
+}
+if (MOVED) { FM.ARENA_R = 264; }     // the mutation an audit ran against this file, and it passed
+for (const b of geometryPin()) fails.push(b);
 const ok = (c, m) => { if (!c) fails.push(m); };
 
 const R = new FM.Renderer({ width: 360, height: 800, style: {}, getContext: () => ctxStub });

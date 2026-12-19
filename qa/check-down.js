@@ -259,6 +259,36 @@ ok(thin === 0, 'every slice along the body must carry at least 8 px of ink, ' + 
 const holed = d.gaps.filter(g => g > 2).length;
 ok(holed === 0, 'the body must be continuous: ' + holed + ' slice(s) have a gap of more than 2 px inside them: ' + d.gaps.join(' '));
 
+/* the transition, not just the settled pose: the fall and the get-up, sampled frame by frame */
+function poseAt(kind, v) {
+  const g = new FM.Engine({ seed: 7, bot: false });
+  g.start(); g.state = 'play';
+  for (let i = 0; i < 240 && !g.enemies.length; i++) g.step(1 / 60);
+  const e = g.enemies[0];
+  e.type = 'thug'; e.def = FM.ENEMY.thug; e.x = 180; e.z = 0.30; e.face = 1;
+  e.dead = false; e.flash = 0; e.token = false; e.atk = null;
+  if (kind === 'rise') { e.state = 'down'; e.t = v; e.dying = 0; }
+  else { e.state = 'dying'; e.dying = v; e.t = 0; }
+  rec.prims.length = 0; FM.SKIP_SHADOW = true; FM.drawHuman(rec, e, 0); FM.SKIP_SHADOW = false;
+  return measure(raster(rec.prims));
+}
+for (let t = 0.30; t <= 0.601; t += 0.05) {
+  const p = poseAt('rise', t);
+  if (!p) { fails.push('getting up at t=' + t.toFixed(2) + ': nothing drawn'); continue; }
+  const hole = Math.max.apply(null, p.gaps), thin = Math.min.apply(null, p.slices);
+  console.log('get-up t=' + t.toFixed(2) + ': box ' + p.w + 'x' + p.h + ', aspect ' + p.ratio.toFixed(2) + ', thinnest slice ' + thin + ', biggest hole ' + hole);
+  ok(hole <= 2, 'get-up at t=' + t.toFixed(2) + ': a gap of ' + hole + ' px inside the body');
+  ok(thin >= 8, 'get-up at t=' + t.toFixed(2) + ': a slice with only ' + thin + ' px of ink');
+}
+for (let k = 0.1; k <= 0.401; k += 0.1) {
+  const p = poseAt('fall', k);
+  if (!p) { fails.push('falling at k=' + k.toFixed(2) + ': nothing drawn'); continue; }
+  const hole = Math.max.apply(null, p.gaps), thin = Math.min.apply(null, p.slices);
+  console.log('fall k=' + k.toFixed(2) + ': box ' + p.w + 'x' + p.h + ', aspect ' + p.ratio.toFixed(2) + ', thinnest slice ' + thin + ', biggest hole ' + hole);
+  ok(hole <= 2, 'fall at k=' + k.toFixed(2) + ': a gap of ' + hole + ' px inside the body');
+  ok(thin >= 8, 'fall at k=' + k.toFixed(2) + ': a slice with only ' + thin + ' px of ink');
+}
+
 if (fails.length) {
   console.log((CONTROL ? 'CONTROL ' : '') + 'DOWNED FAIL');
   for (const f of fails) console.log('  - ' + f);
