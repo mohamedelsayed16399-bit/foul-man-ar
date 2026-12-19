@@ -69,6 +69,9 @@ Every check has a positive control that must fail when the fix is removed:
 | `check-reaction.js`  | every attack at every wave leaves a human-sized window from the "!" to the hit | `--tight` |
 | `check-parry.js`     | a perfect parry damages the attacker and does not build the combo | `--nocounter` |
 | `check-blur.py`      | losing focus pauses the fight and nothing moves while away        | `--control`    |
+| `check-offline.py`   | no external reference in the shipped file, and it boots with no network | `--control` |
+| `check-soak.js`      | 30 minutes of endless: every pool stays bounded                    | `--leak`       |
+| `check-stall.js`     | no single wave outlives 120 s of game time                         | `--stall`      |
 | `check-opening.js` | the first 30 s: first enemy, first punch, first hit, first KO, dead air | the old 1.1 s / 0.35 s pacing runs automatically and must fail |
 | `check-perf.py`    | a frame at 360x800 dpr 2 draws inside the 16.7 ms budget                | the same draw at 4x the pixels must cost at least twice as much |
 
@@ -181,6 +184,26 @@ it printed is not the number of something else.** The logo measured 1.27:1 becau
 its rim; the combo pill measured 2.2:1 because the ring sampled the street outside the plate; the
 mid-rung gate read luck because a 40% floor sat on a 38% truth. Each one reported a defect that was
 not there, and each would have sent the next person to fix the wrong file.
+
+## A fight that cannot end (r91)
+
+A soak of twenty minutes of endless found a wave that ran **1094 seconds without ending**: the
+player stood at the wall on 1 hp holding guard, six enemies around him, and nothing could move. Two
+causes, both worth keeping in mind as shapes rather than as this one bug:
+
+- **A floor put on a state instead of on an event.** `p.hp = Math.max(1, ...)` under a guarded blow
+  was meant to stop guarding from killing you outright. It also made a player on 1 hp immortal for as
+  long as he held the button. The rule belongs on the event - *this blow does not kill from full* -
+  not on the value: at 1 hp the next guarded blow finishes him.
+- **A bot that never trades measures a game nobody plays.** With four enemies swinging, something is
+  always inside the parry window, so the bot guarded for a hundred seconds and threw nothing. It now
+  commits after 1.1 s of pure defence.
+
+`check-stall.js` plays twenty minutes of endless and fails if any wave passes 120 s; its control
+restores both behaviours and reproduces the 1094 s wave. `check-soak.js` watches every pool for
+thirty minutes (peak: 20 particles, 6 enemies, 6 waves). **The heap number is printed, not gated:**
+thirty minutes of game time runs here in about a second, so the collector never gets the pauses a
+real session gives it, and a gate on that number would be a false reassurance.
 
 ## Leaving the game (r90)
 
