@@ -2453,6 +2453,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       }
     }
 
+    this.drawProjectiles(g);
+
     // punch trail: a short bright streak behind the fist on every swing
     const pl = g.player;
     if (pl && !pl.dead && (pl.state === 'attack' || pl.state === 'heavy') && pl.fistW) {
@@ -2578,6 +2580,47 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       ctx.restore();
     }
     this.telegraphs = out;
+  };
+
+  /* the thrown slipper. it was a real 6-damage threat that was never drawn: the thrower wound up,
+     the sound played, and then the player lost health to an empty street. drawn after the fighters
+     on purpose - a threat you cannot see is worse than one drawn over a body. */
+  Renderer.prototype.drawProjectiles = function (g) {
+    const ctx = this.ctx;
+    const out = [];
+    for (const pr of g.projectiles) {
+      if (!pr.live) continue;
+      const s = depthScale(pr.z);
+      const gy = feetY(pr.z);
+      const y = gy - 46 * s + Math.sin(pr.spin) * 2 * s;
+      out.push({ x: pr.x, z: pr.z, y: y, r: 10 * s });
+      // the shadow is the only cue for which depth line it is travelling on: it decides the hit
+      ctx.save();
+      ctx.globalAlpha = 0.32;
+      ctx.fillStyle = '#000';
+      ctx.beginPath(); ctx.ellipse(pr.x, gy, 9 * s, 3.4 * s, 0, 0, TAU); ctx.fill();
+      ctx.globalAlpha = 0.16;
+      ctx.fillStyle = '#ffd9a0';
+      for (let i = 1; i <= 3; i++) {
+        ctx.beginPath();
+        ctx.ellipse(pr.x - pr.face * i * 7 * s, y, (7 - i) * s, (4 - i * 0.7) * s, 0, 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+      // the slipper itself
+      ctx.save();
+      ctx.translate(pr.x, y);
+      ctx.rotate(Math.sin(pr.spin) * 0.9);
+      ctx.scale(s, s);
+      ctx.fillStyle = '#3a2214';
+      rr(ctx, -10, -5, 20, 10, 5); ctx.fill();
+      ctx.fillStyle = '#6b4225';
+      rr(ctx, -9, -4, 18, 6, 3); ctx.fill();
+      ctx.strokeStyle = '#2a180d'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(-6, -1); ctx.lineTo(0, 2.4); ctx.lineTo(6, -1); ctx.stroke();
+      ctx.restore();
+    }
+    this.projDraws = out;
   };
 
   /* ---------------- hud ---------------- */
@@ -3050,7 +3093,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r38 · 07:27';
+  const BUILD = 'r39 · 07:56';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
