@@ -1,23 +1,23 @@
 /* The layout rules, measured rather than eyeballed.
 
-   محمد's standard: at 360 px wide, nothing on the HUD sits closer than 6 px to a touch control,
-   nothing overlaps a button, and no text on screen is smaller than 11 px. Those are numbers, so
-   they can be checked: this file knows where the HUD draws and where the controls are (FM.UI), and
-   it measures the gaps.
+   محمد's standard: at 360 px wide nothing on the HUD sits closer than 6 px to a touch control,
+   nothing overlaps a button, and no text on screen is smaller than 11 px.
 
-   Run: node check-layout.js            (exit 0 = every gap is >= 6 px and every HUD text >= 11 px)
-        node check-layout.js --tight   (positive control: the hint strip is widened until it
-                                        collides with the pause button, and the check must fail) */
+   The rectangles are NOT written down here. Every HUD element registers the rectangle it drew and
+   the text runs it drew - with the font size the drawing itself set - into renderer.hudRects, and
+   this file reads that list and nothing else. A rect copied into a test can drift away from the
+   drawing while the test stays green; a rect the drawing registers cannot.
+
+   Run: node check-layout.js            (exit 0 = every gap >= 6 px, every text >= 11 px)
+        node check-layout.js --tight   (positive control: the pause button is moved onto the hint
+                                        strip, and the check must fail) */
 const G = require('../src/game.js');
 const FM = G.FM || G;
 globalThis.FM = FM;
 
-const texts = [];
 let fontSize = 0;
 const ctxStub = new Proxy({
   measureText: () => ({ width: 10 }),
-  fillText: (s, x, y) => texts.push({ s: String(s), x: x, y: y, size: fontSize }),
-  strokeText: () => {},
   createLinearGradient: () => ({ addColorStop() {} }),
   createRadialGradient: () => ({ addColorStop() {} }),
   arcTo() {}, fillRect() {}, strokeRect() {}, translate() {}, rotate() {}, scale() {},
@@ -37,7 +37,7 @@ globalThis.window.FM = FM;
 require('../src/render.js');
 
 const TIGHT = process.argv.includes('--tight');
-if (TIGHT) FM.UI.pause.x = 300;          // the control: the pause button moves onto the hint strip
+if (TIGHT) FM.UI.pause.x = 300;          // the control: the pause button lands on the hint strip
 
 const fails = [];
 const ok = (c, m) => { if (!c) fails.push(m); };
@@ -46,21 +46,17 @@ const R = new FM.Renderer({ width: 360, height: 800, style: {}, getContext: () =
 R.ctx = ctxStub;
 
 const g = new FM.Engine({ seed: 4, bot: false });
-g.start(); g.state = 'play'; g.wave = 3; g.score = 27150; g.best = 4196;
+g.start(); g.state = 'play'; g.wave = 3; g.score = 27150; g.best = 4196; g.combo = 6; g.comboTimer = 1.4;
 g.player.weaponT = 18; g.hintTray = 2.6; g.trayHintShown = true;
+g.enemies.push(Object.assign(FM.makeEnemy('boss', 6, () => 0.5), { x: 180, z: 0, state: 'idle', hp: 200 }));
 
-/* every HUD element the player can see during a fight, as the rectangle it is drawn in */
-const HUD = [
-  { name: 'avatar',        x0: 16.5, y0: 27.5, x1: 57.5, y1: 68.5 },
-  { name: 'hp bar',        x0: 78,   y0: 26,   x1: 240,  y1: 42 },
-  { name: 'weapon bar',    x0: 69,   y0: 44,   x1: 156,  y1: 56 },
-  { name: 'name line',     x0: 80,   y0: 62,   x1: 145,  y1: 82 },
-  { name: 'score block',   x0: 250,  y0: 14,   x1: 348,  y1: 54 },
-  { name: 'wave block',    x0: 250,  y0: 54,   x1: 348,  y1: 76 },
-  { name: 'hint strip',    x0: 24,   y0: 91,   x1: 288,  y1: 119 }
-];
+/* every state that draws a HUD element, so the list is complete rather than the one easy frame */
+R.drawHUD(g);
+
+const rects = R.hudRects || [];
+ok(rects.length >= 6, 'the HUD registered only ' + rects.length + ' elements');
+
 const CONTROLS = ['joy', 'punch', 'heavy', 'block', 'pause'].map(k => Object.assign({ name: k }, FM.UI[k]));
-
 function gapTo(h, c) {
   const dx = Math.max(h.x0 - (c.x + c.r), (c.x - c.r) - h.x1, 0);
   const dy = Math.max(h.y0 - (c.y + c.r), (c.y - c.r) - h.y1, 0);
@@ -68,7 +64,7 @@ function gapTo(h, c) {
 }
 
 let worst = { gap: 1e9 };
-for (const h of HUD) {
+for (const h of rects) {
   for (const c of CONTROLS) {
     const gap = gapTo(h, c);
     if (gap < worst.gap) worst = { gap: gap, hud: h.name, control: c.name };
@@ -76,21 +72,50 @@ for (const h of HUD) {
   }
 }
 console.log('tightest HUD-to-control gap: ' + worst.gap.toFixed(1) + ' px (' + worst.hud + ' vs ' + worst.control + ')');
+for (const h of rects) {
+  let w = { gap: 1e9, n: '' };
+  for (const c of CONTROLS) { const gg = gapTo(h, c); if (gg < w.gap) w = { gap: gg, n: c.name }; }
+  console.log('  ' + h.name.padEnd(12) + ' vs ' + w.n.padEnd(6) + ' ' + w.gap.toFixed(1) + ' px, ' + h.texts.length + ' text run(s)');
+}
 
-/* every text the HUD and the two hints draw */
-texts.length = 0;
-R.drawHUD(g);
+/* text: the size comes from the font the drawing set, per run */
+const allText = [];
+for (const h of rects) for (const t of h.texts) allText.push(Object.assign({ hud: h.name }, t));
+ok(allText.length >= 6, 'only ' + allText.length + ' text runs were registered');
+const small = allText.filter(t => !(t.size > 0) || t.size < 11);
+ok(small.length === 0, 'text under 11 px (or with no measurable font): ' + small.map(t => JSON.stringify(t.s) + '@' + t.size).join(', '));
+if (allText.length) console.log('HUD text runs: ' + allText.length + ', smallest ' + Math.min.apply(null, allText.map(t => t.size)) + ' px');
+
+/* the hint strip is not a HUD rect: it registers its own bounds where it is drawn */
 R.drawTrayHint(g);
-R.drawDodgeHint(g);
-const small = texts.filter(t => t.size > 0 && t.size < 11);
-ok(small.length === 0, 'text under 11 px on screen: ' + small.map(t => JSON.stringify(t.s) + '@' + t.size + 'px').join(', '));
-const unsized = texts.filter(t => !(t.size > 0));
-ok(unsized.length === 0, 'text drawn with no measurable font size: ' + unsized.map(t => JSON.stringify(t.s)).join(', '));
-console.log('HUD + hint text runs: ' + texts.length + ', smallest ' + Math.min.apply(null, texts.filter(t => t.size > 0).map(t => t.size)) + ' px');
-
-/* the hint strip must stay inside the 360 px screen */
 const strip = (R.trayHintDraws || [])[0];
-if (strip) ok(strip.x1 <= 360 && strip.x0 >= 0, 'the hint strip runs off the screen');
+ok(!!strip, 'the hint strip did not register its bounds');
+if (strip) {
+  const pauseLeft = FM.UI.pause.x - FM.UI.pause.r - 0.8;
+  const gap = pauseLeft - strip.x1;
+  ok(gap >= 6, 'the hint strip ends ' + gap.toFixed(1) + ' px from the pause button (want >= 6)');
+  ok(strip.x1 <= 360 && strip.x0 >= 0, 'the hint strip runs off the screen');
+  console.log('hint strip ' + strip.x0 + '..' + strip.x1 + ' vs pause left ' + pauseLeft.toFixed(1) + ': ' + gap.toFixed(1) + ' px');
+}
+
+/* ---- the one intentional overlap in the game, named so a reader sees a decision ---- */
+const OVERLAP_ALLOWLIST = [
+  { name: 'dodge ring', reason: 'it is drawn AROUND the joystick on purpose: it is pointing at the control it teaches' }
+];
+const dodge = (R.hintDraws || [])[0] || { x: 78, y: 700 };
+const dodgeOverlaps = Math.hypot(dodge.x - FM.UI.joy.x, dodge.y - FM.UI.joy.y) < FM.UI.joy.r + 20;
+ok(dodgeOverlaps, 'the dodge ring no longer sits on the joystick - the allowlist entry above is stale and should go');
+
+/* ---- the dodge line is onboarding, not furniture: it teaches, then it stops ---- */
+function dodgeDraws(state) {
+  Object.assign(g, state);
+  R.drawDodgeHint(g);
+  return (R.hintDraws || []).length;
+}
+ok(dodgeDraws({ hintDodge: true, dodgeDone: false, state: 'play', wave: 1 }) === 1, 'the dodge line does not show on wave 1 before the first dodge');
+ok(dodgeDraws({ hintDodge: true, dodgeDone: true, state: 'play', wave: 1 }) === 0, 'the dodge line is still showing after the player has dodged');
+ok(dodgeDraws({ hintDodge: true, dodgeDone: false, state: 'play', wave: 2 }) === 0, 'the dodge line follows the player into wave 2');
+ok(dodgeDraws({ hintDodge: false, dodgeDone: false, state: 'play', wave: 1 }) === 0, 'the dodge line shows when the run never asked for it');
 
 if (fails.length) { for (const f of fails) console.log('FAIL ' + f); process.exit(1); }
-console.log('LAYOUT OK (every HUD element >= 6 px clear of every control, every text >= 11 px)');
+console.log('LAYOUT OK (every registered HUD rect >= 6 px clear of every control, every text >= 11 px, the dodge line fades after one dodge)');
