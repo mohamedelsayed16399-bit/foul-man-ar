@@ -26,8 +26,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
 <canvas id="game"></canvas>
 <script>
 /* =====================================================================
-   فول مان — خناقات شوارع مصرية
-   Foul Man — Egyptian street beat 'em up.
+   فول مان - خناقات شوارع مصرية
+   Foul Man - Egyptian street beat 'em up.
    Pure-JS engine, no assets: everything is drawn in code.
    Runs in the browser (window.FM) and in Node (module.exports) so the
    same combat code can be driven head-lessly by the balance simulator.
@@ -288,7 +288,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
 
 })(typeof window !== 'undefined' ? window : globalThis);
 /* ---------------------------------------------------------------- */
-/* Engine — simulation core (no DOM)                                  */
+/* Engine - simulation core (no DOM)                                  */
 /* ---------------------------------------------------------------- */
 (function (global) {
   'use strict';
@@ -449,7 +449,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     // of the campaign, and a player told 'الزعيم' on 5 and nothing on 6 was warned about the wrong
     // wave in both directions
     const bossWave = def.indexOf('boss') >= 0;
-    this.showBanner('الموجة ' + this.wave + (bossWave ? ' — الزعيم' : ''), bossWave ? '#ff6b57' : '#ffd166');
+    // the separator is Latin-1, not an em dash: drawn text stays inside Arabic + ASCII + Latin-1
+    this.showBanner('الموجة ' + this.wave + (bossWave ? ' · الزعيم' : ''), bossWave ? '#ff6b57' : '#ffd166');
     if (bossWave) Sfx.horn();
   };
 
@@ -581,15 +582,15 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     const prevNum = this.texts.find(t => t.follow === e && t.acc && t.life > 0.18);
     if (prevNum) {
       prevNum.acc += dmg;
-      prevNum.txt = (crit ? '×2 ' : '') + prevNum.acc;
+      prevNum.txt = (crit ? 'x2 ' : '') + prevNum.acc;
       prevNum.life = 0.62; prevNum.max = 0.62;
       prevNum.size = Math.min(prevNum.size + 1.2, 26);
       if (opts.knockdown) { prevNum.color = '#ffd23f'; prevNum.size = Math.max(prevNum.size, 20); }
     } else if (opts.knockdown) {
-      this.addText(e.x, topY - 56, (crit ? '×2 ' : '') + dmg, '#ffd23f', 24, e);
+      this.addText(e.x, topY - 56, (crit ? 'x2 ' : '') + dmg, '#ffd23f', 24, e);
       this.texts[this.texts.length - 1].acc = dmg;
     } else {
-      this.addText(e.x, topY - 40, (crit ? '×2 ' : '') + dmg, crit ? '#ffe066' : '#ffffff', crit ? 19 : 15, e);
+      this.addText(e.x, topY - 40, (crit ? 'x2 ' : '') + dmg, crit ? '#ffe066' : '#ffffff', crit ? 19 : 15, e);
       this.texts[this.texts.length - 1].acc = dmg;
     }
     if (e.hp <= 0) this.killEnemy(e);
@@ -2913,9 +2914,30 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     txt(ctx, 'نقاط', 300, 25, { size: 9.5, weight: 700, color: 'rgba(255,220,180,0.62)', align: 'right' });
     txt(ctx, String(g.score), 348, 26, { size: scSize, weight: 900, color: '#ffe9a8', align: 'right' });
     txt(ctx, 'أفضل', 300, 45, { size: 9, weight: 700, color: 'rgba(255,220,180,0.5)', align: 'right' });
-    txt(ctx, g.best > 0 ? String(g.best) : '—', 348, 45,
-      { size: 10.5, weight: 800, color: newRec ? '#ffd166' : 'rgba(255,220,180,0.72)', align: 'right' });
-    if (newRec) txt(ctx, '★', 284, 45, { size: 10, weight: 900, color: '#ffd166', align: 'right' });
+    // no record yet: a short bar drawn here, not a dash character. every glyph this game shows is
+    // either Arabic, ASCII, or a path drawn in this file - a symbol borrowed from the phone's font
+    // is a box on the phone that happens to lack it, and a screenshot from this browser never says so
+    if (g.best > 0) {
+      txt(ctx, String(g.best), 348, 45,
+        { size: 10.5, weight: 800, color: newRec ? '#ffd166' : 'rgba(255,220,180,0.72)', align: 'right' });
+    } else {
+      ctx.fillStyle = 'rgba(255,220,180,0.45)';
+      ctx.fillRect(340, 44, 8, 2);
+    }
+    if (newRec) {
+      // the star is a path: five points, drawn, no font involved
+      const sx = 284, sy = 45, r1 = 5.4, r2 = 2.2;
+      ctx.beginPath();
+      for (let k = 0; k < 10; k++) {
+        const a = -Math.PI / 2 + k * Math.PI / 5;
+        const r = k % 2 ? r2 : r1;
+        const px = sx + Math.cos(a) * r, py = sy + Math.sin(a) * r;
+        if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = '#ffd166'; ctx.fill();
+      if (FM.tag) FM.tag('record-star', { x: sx, y: sy, r: r1 });
+    }
     ctx.fillStyle = 'rgba(211,58,58,0.9)';
     rr(ctx, 276, 58, 68, 20, 10); ctx.fill();
     txt(ctx, 'الموجة ' + g.wave, 310, 68, { size: 12, weight: 900, color: '#fff3d6' });
@@ -3150,7 +3172,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     const rows = [
       ['عصاية التحكم', 'امشي في الحتة · اسحب بسرعة = دودج'],
       ['ضرب', 'دوس ورا بعض = كومبو لحد ٤ ضربات'],
-      ['قاضية', 'ضربة تقيلة بتوقّع الخصم — محتاجة طاقة'],
+      ['قاضية', 'ضربة تقيلة بتوقّع الخصم - محتاجة طاقة'],
       ['صد', 'امسك الصد قبل الضربة = صد مثالي']
     ];
     let y = 560;
@@ -3272,7 +3294,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.save();
     ctx.fillStyle = 'rgba(6,14,10,0.82)'; ctx.fillRect(0, 0, W, H);
     // the count comes from the wave table, not from a word typed once: the panel said 'الخمس'
-    // over a six-wave run, and the number under it said the furthest wave was 6 — the panel
+    // over a six-wave run, and the number under it said the furthest wave was 6 - the panel
     // argued with itself in front of the player
     const nWaves = (FM.WAVES || []).length || 1;
     const waveWord = nWaves === 1 ? 'موجة' : (nWaves === 2 ? 'موجتين' : (nWaves <= 10 ? 'موجات' : 'موجة'));
@@ -3414,7 +3436,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r61 · 13:14';
+  const BUILD = 'r62 · 13:23';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
