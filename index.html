@@ -109,17 +109,21 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ['boss', 'saes', 'brute', 'thrower', 'saes', 'dog']
   ];
 
+  // num is the effect as a number, text is the Arabic that explains it. they are drawn as two runs
+  // (see drawUpgrade): a sign and a percent are bidi-neutral, so '+15%' inside an Arabic line is
+  // placed by whatever happens to sit beside it, and '%15+' is what the player reads
   const UPGRADES = [
-    { id: 'dmg',    name: 'قوة الضرب',      desc: '+15% ضرر على كل ضربة',        apply: p => { p.dmgMul += 0.15; } },
-    { id: 'hp',     name: 'صحة زيادة',       desc: '+30 صحة وأقصى صحة',          apply: p => { p.maxHp += 30; p.hp = Math.min(p.maxHp, p.hp + 30); } },
-    { id: 'speed',  name: 'خفة الحركة',      desc: '+12% سرعة مشي',              apply: p => { p.spdMul += 0.12; } },
-    { id: 'energy', name: 'طاقة أسرع',       desc: '+45% سرعة تجميع الطاقة',     apply: p => { p.energyMul += 0.45; } },
-    { id: 'parry',  name: 'صد مثالي أطول',   desc: '+70 مللي ثانية لنافذة الصد', apply: p => { p.parryBonus += 0.07; } },
-    { id: 'heal',   name: 'شوربة عدس',       desc: 'شفاء 50 صحة فورًا',          apply: p => { p.hp = Math.min(p.maxHp, p.hp + 50); } },
-    { id: 'chain',  name: 'كومبو أطول',      desc: '+1 ضربة في الكومبو',         apply: p => { p.chainBonus += 1; } },
-    { id: 'cheap',  name: 'قاضية أرخص',      desc: 'الضربة القاضية تكلف أقل',    apply: p => { p.heavyCost -= 10; } },
-    { id: 'crit',   name: 'ضربات حارقة',     desc: '20% فرصة لضربة مضاعفة',      apply: p => { p.crit += 0.2; } }
+    { id: 'dmg',    name: 'قوة الضرب',      num: '+15%', text: 'ضرر على كل ضربة',        apply: p => { p.dmgMul += 0.15; } },
+    { id: 'hp',     name: 'صحة زيادة',       num: '+30',  text: 'صحة وأقصى صحة',          apply: p => { p.maxHp += 30; p.hp = Math.min(p.maxHp, p.hp + 30); } },
+    { id: 'speed',  name: 'خفة الحركة',      num: '+12%', text: 'سرعة مشي',              apply: p => { p.spdMul += 0.12; } },
+    { id: 'energy', name: 'طاقة أسرع',       num: '+45%', text: 'سرعة تجميع الطاقة',     apply: p => { p.energyMul += 0.45; } },
+    { id: 'parry',  name: 'صد مثالي أطول',   num: '+70',  text: 'مللي ثانية لنافذة الصد', apply: p => { p.parryBonus += 0.07; } },
+    { id: 'heal',   name: 'شوربة عدس',       num: '50',   text: 'شفاء صحة فورًا',          apply: p => { p.hp = Math.min(p.maxHp, p.hp + 50); } },
+    { id: 'chain',  name: 'كومبو أطول',      num: '+1',   text: 'ضربة في الكومبو',         apply: p => { p.chainBonus += 1; } },
+    { id: 'cheap',  name: 'قاضية أرخص',      num: '',     text: 'الضربة القاضية تكلف أقل', apply: p => { p.heavyCost -= 10; } },
+    { id: 'crit',   name: 'ضربات حارقة',     num: '20%',  text: 'فرصة لضربة مضاعفة',      apply: p => { p.crit += 0.2; } }
   ];
+
 
   /* ---------------------------------------------------------------- */
   /* entities                                                          */
@@ -2433,6 +2437,24 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.restore();
   }
 
+  // A number that carries a sign or a percent is drawn in its own left-to-right run. Inside an
+  // Arabic line the sign and the percent are neutral characters: the line's direction decides where
+  // they land, and '+15%' comes out '%15+' on one screen and '+15%' on another. One helper, used by
+  // every signed number that sits next to Arabic.
+  function txtLtr(ctx, s, x, y, o) {
+    o = o || {};
+    ctx.save();
+    ctx.font = (o.weight || 900) + ' ' + (o.size || 14) + 'px Cairo, system-ui, sans-serif';
+    ctx.textAlign = o.align || 'left';
+    ctx.textBaseline = o.baseline || 'middle';
+    ctx.direction = 'ltr';
+    if (o.outline) { ctx.lineWidth = o.ow || 4; ctx.strokeStyle = o.outline; ctx.lineJoin = 'round'; ctx.strokeText(s, x, y); }
+    ctx.fillStyle = o.color || '#fff';
+    ctx.fillText(s, x, y);
+    ctx.restore();
+  }
+  FM.txtLtr = txtLtr;
+
   const UI = {
     joy: { x: 78, y: 700, r: 58 },
     punch: { x: 300, y: 700, r: 36, label: 'ضرب' },
@@ -3247,7 +3269,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     txt(ctx, 'خلصت الموجة ' + g.wave, 180, 150, { size: 22, weight: 900, color: '#8ef0a4', outline: 'rgba(10,30,16,0.9)', ow: 5 });
     // the wave bonus lands on this panel, not on the street: the panel opens on the same frame the
     // wave clears, so a number drawn on the street is a number under this overlay
-    txt(ctx, '+' + (250 * g.wave), 306, 152, { size: 16, weight: 900, color: '#ffe27a', align: 'right' });
+    txtLtr(ctx, '+' + (250 * g.wave), 306, 152, { size: 16, weight: 900, color: '#ffe27a', align: 'right' });
     txt(ctx, 'اختار ترقية', 180, 186, { size: 16, weight: 700, color: '#ffd9a8' });
     const cards = g.upgradeChoices;
     let y = 232;
@@ -3266,7 +3288,17 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       ctx.strokeStyle = 'rgba(242,193,78,0.55)'; ctx.lineWidth = 1.6; ctx.stroke();
       txt(ctx, '+', 60, y + 44, { size: 24, weight: 900, color: '#ffd166' });
       txt(ctx, c.name, 306, y + 34, { size: 18, weight: 900, color: '#fff3d6', align: 'right' });
-      txt(ctx, c.desc, 306, y + 62, { size: 12, weight: 400, color: 'rgba(255,230,200,0.8)', align: 'right' });
+      // the effect is two runs: the number in its own ltr run, the Arabic right-aligned beside it
+      let descRight = 306;
+      if (c.num) {
+        ctx.save();
+        ctx.font = '900 13px Cairo, system-ui, sans-serif';
+        const nw = ctx.measureText(c.num).width;
+        ctx.restore();
+        txtLtr(ctx, c.num, 306, y + 62, { size: 13, weight: 900, color: '#ffe27a', align: 'right' });
+        descRight = 306 - nw - 7;
+      }
+      txt(ctx, c.text, descRight, y + 62, { size: 12, weight: 400, color: 'rgba(255,230,200,0.8)', align: 'right' });
       const owned = (g.upgradeCounts && g.upgradeCounts[c.id]) || 0;
       if (owned > 0) {
         // under the plus: how many of this one you already carry, so the pick is a plan, not a guess
@@ -3316,7 +3348,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     txt(ctx, String(g.score), 180, 306, { size: 52, weight: 900, color: '#ffe9a8', outline: 'rgba(20,20,10,0.9)', ow: 6 });
     txt(ctx, 'أعلى كومبو: ' + g.maxCombo + ' ضربة', 180, 344, { size: 13, weight: 700, color: 'rgba(255,230,200,0.8)' });
     txt(ctx, 'أبعد موجة: ' + (g.bestWave || 0), 180, 366, { size: 12, weight: 700, color: 'rgba(255,220,180,0.8)' });
-    txt(ctx, 'مكافأة آخر موجة +' + (250 * g.wave), 180, 386, { size: 11, weight: 700, color: 'rgba(255,226,122,0.9)' });
+    txt(ctx, 'مكافأة آخر موجة', 196, 386, { size: 11, weight: 700, color: 'rgba(255,226,122,0.9)', align: 'right' });
+    txtLtr(ctx, '+' + (250 * g.wave), 200, 386, { size: 11, weight: 900, color: 'rgba(255,226,122,0.9)', align: 'left' });
     const b1 = ctx.createLinearGradient(0, 390, 0, 442);
     b1.addColorStop(0, '#ffcf5a'); b1.addColorStop(1, '#d97a1e');
     ctx.fillStyle = b1; rr(ctx, 62, 390, 236, 52, 26); ctx.fill();
@@ -3449,7 +3482,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r63 · 13:27';
+  const BUILD = 'r64 · 13:30';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
