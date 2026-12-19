@@ -2363,34 +2363,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     else { hg.addColorStop(0, '#c0392b'); hg.addColorStop(1, '#ff5c4d'); }
     ctx.fillStyle = hg; rr(ctx, hpX + 2, hpY + 2, (hpW - 4) * hpk, 12, 6); ctx.fill();
 
-    // energy
-    const enY = 50, enK = clamp(p.energy / p.maxEnergy, 0, 1);
-    ctx.fillStyle = 'rgba(0,0,0,0.6)'; rr(ctx, hpX, enY, hpW, 10, 5); ctx.fill();
-    const eg = ctx.createLinearGradient(hpX, 0, hpX + hpW, 0);
-    if (enK >= p.heavyCost / p.maxEnergy) { eg.addColorStop(0, '#e0a91f'); eg.addColorStop(1, '#ffe066'); }
-    else { eg.addColorStop(0, '#b9822a'); eg.addColorStop(1, '#e2b45a'); }
-    ctx.fillStyle = eg; rr(ctx, hpX + 1.5, enY + 1.5, (hpW - 3) * enK, 7, 4); ctx.fill();
-    // it is the قاضية charge: same gold as that button, with a bolt so it is never a mystery bar
-    if (enK >= p.heavyCost / p.maxEnergy) {
-      ctx.save();
-      ctx.globalAlpha = 0.75 + Math.sin(this.t * 6) * 0.25;
-      ctx.fillStyle = '#fff6c9';
-      ctx.beginPath();
-      ctx.moveTo(hpX + hpW - 9, enY + 2.4);
-      ctx.lineTo(hpX + hpW - 13, enY + 7.6);
-      ctx.lineTo(hpX + hpW - 9.6, enY + 7.6);
-      ctx.lineTo(hpX + hpW - 11, enY + 12);
-      ctx.lineTo(hpX + hpW - 6.4, enY + 5.6);
-      ctx.lineTo(hpX + hpW - 9.6, enY + 5.6);
-      ctx.closePath(); ctx.fill();
-      ctx.restore();
-    }
-    if (p.energy >= p.heavyCost) {
-      ctx.globalAlpha = 0.35 + Math.sin(this.t * 6) * 0.2;
-      ctx.strokeStyle = '#9ef0ff'; ctx.lineWidth = 1.5; rr(ctx, hpX, enY, hpW, 10, 5); ctx.stroke();
-      ctx.globalAlpha = 1;
-    }
-
     txt(ctx, 'فول مان', hpX + 2, 72, { size: 12, weight: 900, color: '#ffd166', align: 'left' });
 
     // right: score / best / wave
@@ -2499,27 +2471,50 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.strokeStyle = 'rgba(30,16,12,0.85)'; ctx.lineWidth = 2.4; ctx.stroke();
     ctx.restore();
 
-    const btn = (b, pressed, k, color, label, sub) => {
+    // charge === undefined for the buttons that carry no resource; the قاضية button is the only
+    // place the finisher charge is shown, so there is one resource and one indicator
+    const btn = (b, pressed, color, label, charge) => {
+      const lit = charge === undefined ? true : charge >= 1;
       ctx.save();
-      ctx.globalAlpha = pressed ? 1 : 0.82;
+      ctx.globalAlpha = pressed ? 1 : (lit ? 0.9 : 0.62);
       const r = b.r * (pressed ? 0.93 : 1);
       const gr = ctx.createRadialGradient(b.x, b.y - r * 0.4, 4, b.x, b.y, r);
-      gr.addColorStop(0, color[0]); gr.addColorStop(1, color[1]);
+      gr.addColorStop(0, lit ? color[0] : '#6d5c3c');
+      gr.addColorStop(1, lit ? color[1] : '#312717');
       ctx.fillStyle = gr;
       ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, TAU); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,240,210,0.8)'; ctx.lineWidth = 2.5; ctx.stroke();
-      if (k > 0) {
-        ctx.strokeStyle = 'rgba(160,235,255,0.95)'; ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.arc(b.x, b.y, r - 4, -Math.PI / 2, -Math.PI / 2 + TAU * k); ctx.stroke();
+      ctx.strokeStyle = lit ? 'rgba(255,240,210,0.8)' : 'rgba(255,240,210,0.42)';
+      ctx.lineWidth = 2.5; ctx.stroke();
+
+      if (charge !== undefined) {
+        // the ring is the charge: a dark track, then the gold it has filled
+        ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 4.6;
+        ctx.beginPath(); ctx.arc(b.x, b.y, r - 4, 0, TAU); ctx.stroke();
+        if (charge > 0.002) {
+          ctx.strokeStyle = lit ? '#ffe27a' : '#dfae4a';
+          ctx.lineWidth = 4.6; ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, r - 4, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, charge));
+          ctx.stroke();
+          ctx.lineCap = 'butt';
+        }
+        if (lit) {
+          // ready: it glows, so the eye finds it without a second meter anywhere else
+          ctx.globalAlpha = 0.3 + Math.sin(this.t * 5) * 0.16;
+          ctx.strokeStyle = '#fff2b0'; ctx.lineWidth = 2.4;
+          ctx.beginPath(); ctx.arc(b.x, b.y, r + 4.5, 0, TAU); ctx.stroke();
+          ctx.globalAlpha = pressed ? 1 : 0.9;
+        }
       }
-      txt(ctx, label, b.x, b.y + (sub ? -4 : 0), { size: b.r > 38 ? 17 : 14, weight: 900, color: '#fff8ea', outline: 'rgba(50,14,10,0.7)', ow: 3 });
-      if (sub) txt(ctx, sub, b.x, b.y + 14, { size: 10, weight: 700, color: 'rgba(255,240,220,0.85)' });
+      txt(ctx, label, b.x, b.y, { size: b.r > 38 ? 17 : 14, weight: 900,
+        color: lit ? '#fff8ea' : 'rgba(255,246,230,0.62)', outline: 'rgba(50,14,10,0.7)', ow: 3 });
       ctx.restore();
     };
 
-    btn(UI.punch, g.btns.punch, 0, ['#e04a3c', '#8f1f1a'], 'ضرب');
-    btn(UI.heavy, g.btns.heavy, clamp(g.player.energy / g.player.heavyCost, 0, 1), ['#c98a1e', '#7a4a08'], 'قاضية');
-    btn(UI.block, g.btns.block, 0, ['#2f7ba8', '#164a68'], 'صد');
+    btn(UI.punch, g.btns.punch, ['#e04a3c', '#8f1f1a'], 'ضرب');
+    btn(UI.heavy, g.btns.heavy, ['#c98a1e', '#7a4a08'], 'قاضية',
+      clamp(g.player.energy / g.player.heavyCost, 0, 1));
+    btn(UI.block, g.btns.block, ['#2f7ba8', '#164a68'], 'صد');
   };
 
   /* ---------------- screens ---------------- */
@@ -2769,7 +2764,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r26 · 04:36';
+  const BUILD = 'r27 · 04:44';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
@@ -2786,8 +2781,16 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   g.upgradePress = -1;
   window.__fm = { g: g, R: R };
 
+  // the record has to survive closing the tab, not only a finished run: persist the highest score
+  // seen, and never rewrite the same number twice
+  let savedBest = -1;
+  function persistBest(v) {
+    if (!(v > savedBest)) return;
+    savedBest = v;
+    storeBest(v);
+  }
   function saveBest() {
-    storeBest(g.best);
+    persistBest(g.best);
   }
 
   function startRun() {
@@ -2914,6 +2917,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   // measured on raw wall time, before the simulation's clamp: a counter that cannot report a bad
   // number is worse than no counter, so nothing here is ever clamped
   const FPS = { frames: 0, since: last, fps: 0, renderMs: 0, stepMs: 0 };
+  let lastWave = 0;
   const RATE = { frames: 0, since: last, fps: 0 };
 
   function frame(now) {
@@ -2936,6 +2940,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     }
     if (acc > STEP * 6) acc = 0;
     if (g.state === 'gameover' || g.state === 'victory') saveBest();
+    if (g.wave !== lastWave) { lastWave = g.wave; if (g.score > 0) persistBest(Math.max(g.best, g.score)); }
     const t1 = performance.now();
     R.render(g, dt);
     const t2 = performance.now();
@@ -2947,6 +2952,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   window.addEventListener('resize', () => R.resize());
   window.addEventListener('orientationchange', () => setTimeout(() => R.resize(), 120));
   document.addEventListener('visibilitychange', () => { last = performance.now(); acc = 0; });
+  window.addEventListener('pagehide', () => { if (g.score > 0) persistBest(Math.max(g.best, g.score)); });
 
   /* ---------------- build fingerprint ---------------- */
   console.info('[فول مان] build ' + BUILD + ' · ' + location.href);
