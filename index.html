@@ -86,7 +86,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     hp: 120, speedX: 118, speedZ: 0.64,
     regen: 4.5,          // energy per second
     hitEnergy: 7,
-    parryWindow: 0.16,
+    parryWindow: 0.18,
     iframes: 0.55,
     dodgeIframes: 0.34,
     dodgeTime: 0.3,
@@ -112,6 +112,15 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     // he telegraphs, crosses the street, and if he misses he is stuck against it for a beat.
     general: { hp: 380, dmg: 8, spd: 58, spz: 0.40, range: 64, wind: 0.6, act: 0.15, rec: 0.6, h: 186, sc: 3200, kbr: 0.14, mass: 4.4, boss: true, general: true, spacing: 140 }
   };
+
+  // three men at a time instead of six is the right call for a readable brawl, but it makes the
+  // street gentler: fewer bodies means fewer fists. The men who do reach you have to hit like the
+  // crowd used to, so the pressure curve comes back without the pile-up. This is the dial.
+  const DMG_MUL = 1.25;
+  for (const k in ENEMY) {
+    ENEMY[k].dmg = Math.round(ENEMY[k].dmg * DMG_MUL);
+    if (ENEMY[k].throwDmg) ENEMY[k].throwDmg = Math.round(ENEMY[k].throwDmg * DMG_MUL);
+  }
 
   const WAVES = [
     ['thug', 'thug', 'thug', 'thug'],
@@ -630,7 +639,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.permits = Math.min(3, this.wave);
     // fewer men at once means the men in front must be busier: the gap between their openings
     // shortens with the wave so the pressure curve stays where the ladder had it
-    this.gapBase = Math.max(0.30, 0.88 - (this.wave - 1) * 0.11);
+    this.gapBase = Math.max(0.34, 0.93 - (this.wave - 1) * 0.11);
     this.waveStart = this.time;
     this.stats.waves.push({ wave: this.wave, start: this.time, enemies: def.length });
     // the warning follows the wave's actual line-up, not the wave number: the boss sits in wave 6
@@ -2079,7 +2088,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.restore();
   }
 
-  const DOWN_POSE = { lean: 0, head: 0.2, aB: [-1.35, -2.4], aF: [1.0, 0.35], lB: [-0.5, 0.1], lF: [1.05, 0.65] };
+  /* the pose of a man on the floor. The whole body has to read as one long horizontal mass at 360 px,
+     so the legs lie along the body instead of folding under it and the arms rest beside it: a fallen
+     fighter drawn with bent legs reads as a head and a pair of shoes, which is exactly the report
+     that came back from the phone-sized frame. */
+  const DOWN_POSE = { lean: 0, head: 0.14, aB: [-0.42, -0.14], aF: [0.52, 0.30], lB: [-0.16, 0.05], lF: [0.20, 0.11] };
 
   // how far through the fall a fighter is: 0 = still standing (the beat where the X eyes are read)
   const DEATH_HOLD = 0.72;         // player stays upright for this share of the 0.62s dying ramp
@@ -4719,7 +4732,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r120 · 20:31';
+  const BUILD = 'r121 · 20:35';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
