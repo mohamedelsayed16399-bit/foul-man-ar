@@ -2562,7 +2562,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     }
 
     this.drawProjectiles(g);
-    this.drawDodgeHint(g);
 
     // punch trail: a short bright streak behind the fist on every swing
     const pl = g.player;
@@ -3237,6 +3236,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.drawImage(this.bd, 0, 0, W, H);
     if (g.state !== 'title') this.drawWorld(g);
     ctx.restore();
+    // the hint points at the joystick, which is a SCREEN control: drawn in screen space, after the
+    // camera transform is gone, or it lands 1.35x too big and half off the bottom of the screen
+    if (g.state !== 'title') this.drawDodgeHint(g);
 
     // white impact flash
     if (g.flashScreen > 0.02) {
@@ -3328,7 +3330,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r50 · 11:20';
+  const BUILD = 'r50 · 11:24';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
