@@ -258,7 +258,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     Sfx[k] = function () { try { return f.apply(Sfx, arguments); } catch (err) { } };
   });
 
-  const FM = { W, H, clamp, lerp, sign, TAU, feetY, depthScale, COMBO, HEAVY, PSTAT, ENEMY, WAVES, UPGRADES, Sfx, mulberry32 };
+  const FM = { W, H, ARENA_L, ARENA_R, clamp, lerp, sign, TAU, feetY, depthScale, COMBO, HEAVY, PSTAT, ENEMY, WAVES, UPGRADES, Sfx, mulberry32 };
   global.FM = FM;
   if (typeof module !== 'undefined' && module.exports) module.exports = FM;
 
@@ -1450,16 +1450,52 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
   FM.dyingK = dyingK;
 
+  // A body that goes down at the wall used to be drawn through the frame edge. The fix is in the drawing:
+  // the fighter stays where the fight put him, the sprite picks a fall direction that fits the frame.
+  const DOWN_HALF = 34, DOWN_REACH = 112, DOWN_ANGLE = 1.4;
+  const downBody = (x, face, s, rot) => {
+    const h = DOWN_REACH * Math.sin(rot) * s * face;
+    return { lo: Math.min(x, x + h) - DOWN_HALF * s, hi: Math.max(x, x + h) + DOWN_HALF * s };
+  };
+  // Which way he falls, decided for the fully fallen body so the direction never flips mid-fall.
+  // Backward is the natural fall; he only falls the other way when the wall is behind him.
+  function downDir(x, face, s) {
+    const fits = rot => { const b = downBody(x, face, s, rot); return b.lo >= 4 && b.hi <= W - 4; };
+    if (fits(-DOWN_ANGLE)) return -DOWN_ANGLE;
+    if (fits(DOWN_ANGLE)) return DOWN_ANGLE;
+    return -DOWN_ANGLE;
+  }
+  // Any residual overflow left after the direction choice: the smallest shift that puts the body inside.
+  function downShift(x, face, s, k, dir) {
+    const rot = (dir === undefined ? -DOWN_ANGLE : dir) * k;
+    const b = downBody(x, face, s, rot);
+    let d = 0;
+    const needR = 4 - b.lo, needL = W - 4 - b.hi;
+    if (d < needR) d = needR;
+    if (d > needL) d = needL;
+    return d;
+  }
+  FM.downShift = downShift; FM.downDir = downDir;
+  FM.DOWN_HALF = DOWN_HALF; FM.DOWN_REACH = DOWN_REACH; FM.DOWN_ANGLE = DOWN_ANGLE;
+
   function drawHuman(ctx, f, t, opts) {
     opts = opts || {};
     const type = f.type || 'player';
     const pal = PAL[type] || PAL.thug;
     const baseH = f.def ? f.def.h : 130;
     const s = depthScale(f.z) * (baseH / 100);
-    const px = f.x, py = feetY(f.z);
+    let px = f.x;
+    const py = feetY(f.z);
     const isPlayer = f.kind === 'player' || type === 'player';
     let pose = opts.pose;
     const down = f.state === 'down' || f.state === 'dying';
+    let fallDir = 0;
+    if (down) {
+      // A body that goes down at the wall must still be drawn whole: the drawing moves, never the fighter.
+      const k = dyingK(f, isPlayer);
+      fallDir = downDir(f.x, f.face, s);
+      px = f.x + downShift(f.x, f.face, s, k, fallDir);
+    }
     if (!pose) {
       if (down) pose = DOWN_POSE;
       else if (isPlayer) pose = (f.state === 'attack' || f.state === 'heavy') ? attackPose(f) : (f.state === 'walk' ? POSE.idle : (POSE[f.state] || POSE.idle));
@@ -1481,7 +1517,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     if (down) {
       // the player holds upright for a beat with the X eyes showing before he goes down
       const k = dyingK(f, isPlayer);
-      ctx.rotate(-1.4 * k);
+      ctx.rotate((fallDir || -DOWN_ANGLE) * k);
       ctx.translate(0, -3 * k);
     }
 
@@ -2794,7 +2830,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     txt(ctx, 'فول مان وقع في الموجة ' + g.wave, 180, 268, { size: 16, weight: 700, color: '#ffd9a8' });
     txt(ctx, String(g.score), 180, 330, { size: 52, weight: 900, color: '#ffe9a8', outline: 'rgba(40,10,10,0.9)', ow: 6 });
     txt(ctx, 'نقط', 180, 366, { size: 13, weight: 700, color: 'rgba(255,220,180,0.7)' });
-    txt(ctx, 'أعلى كومبو: ' + g.maxCombo + '  ·  قتلت ' + g.stats.kills, 180, 400, { size: 12, weight: 700, color: 'rgba(255,220,180,0.75)' });
+    txt(ctx, 'أعلى كومبو: ' + g.maxCombo + ' ضربة  ·  قتلت ' + g.stats.kills, 180, 400, { size: 12, weight: 700, color: 'rgba(255,220,180,0.75)' });
     txt(ctx, 'أعلى رقم: ' + g.best, 180, 424, { size: 13, weight: 900, color: '#8ef0a4' });
     const bg = ctx.createLinearGradient(0, 460, 0, 512);
     bg.addColorStop(0, '#ffcf5a'); bg.addColorStop(1, '#d97a1e');
@@ -2811,7 +2847,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     txt(ctx, 'خلصت الخمس موجات!', 180, 200, { size: 32, weight: 900, color: '#8ef0a4', outline: 'rgba(6,26,14,0.9)', ow: 6 });
     txt(ctx, 'الحتة بقت بتاعتك', 180, 240, { size: 15, weight: 700, color: '#ffd9a8' });
     txt(ctx, String(g.score), 180, 306, { size: 52, weight: 900, color: '#ffe9a8', outline: 'rgba(20,20,10,0.9)', ow: 6 });
-    txt(ctx, 'أعلى كومبو: ' + g.maxCombo, 180, 344, { size: 13, weight: 700, color: 'rgba(255,230,200,0.8)' });
+    txt(ctx, 'أعلى كومبو: ' + g.maxCombo + ' ضربة', 180, 344, { size: 13, weight: 700, color: 'rgba(255,230,200,0.8)' });
     const b1 = ctx.createLinearGradient(0, 390, 0, 442);
     b1.addColorStop(0, '#ffcf5a'); b1.addColorStop(1, '#d97a1e');
     ctx.fillStyle = b1; rr(ctx, 62, 390, 236, 52, 26); ctx.fill();
@@ -2907,7 +2943,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r30 · 05:08';
+  const BUILD = 'r31 · 05:19';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
