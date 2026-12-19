@@ -2592,18 +2592,19 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       if (!pr.live) continue;
       const s = depthScale(pr.z);
       const gy = feetY(pr.z);
-      const y = gy - 46 * s + Math.sin(pr.spin) * 2 * s;
+      const y = gy - 62 * s + Math.sin(pr.spin) * 2.5 * s;   // waist height: it is in the air, not on the floor
       out.push({ x: pr.x, z: pr.z, y: y, r: 10 * s });
       // the shadow is the only cue for which depth line it is travelling on: it decides the hit
       ctx.save();
-      ctx.globalAlpha = 0.32;
+      ctx.globalAlpha = 0.38;
       ctx.fillStyle = '#000';
-      ctx.beginPath(); ctx.ellipse(pr.x, gy, 9 * s, 3.4 * s, 0, 0, TAU); ctx.fill();
-      ctx.globalAlpha = 0.16;
-      ctx.fillStyle = '#ffd9a0';
-      for (let i = 1; i <= 3; i++) {
+      ctx.beginPath(); ctx.ellipse(pr.x, gy, 11 * s, 4 * s, 0, 0, TAU); ctx.fill();
+      ctx.globalAlpha = 0.24;
+      ctx.fillStyle = '#ffe6b8';
+      for (let i = 1; i <= 4; i++) {
         ctx.beginPath();
-        ctx.ellipse(pr.x - pr.face * i * 7 * s, y, (7 - i) * s, (4 - i * 0.7) * s, 0, 0, TAU);
+        ctx.ellipse(pr.x - pr.face * i * 8 * s, y + Math.sin(pr.spin - i * 0.5) * 2 * s,
+          (9 - i * 1.6) * s, (5 - i * 0.9) * s, 0, 0, TAU);
         ctx.fill();
       }
       ctx.restore();
@@ -2612,12 +2613,14 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       ctx.translate(pr.x, y);
       ctx.rotate(Math.sin(pr.spin) * 0.9);
       ctx.scale(s, s);
-      ctx.fillStyle = '#3a2214';
-      rr(ctx, -10, -5, 20, 10, 5); ctx.fill();
-      ctx.fillStyle = '#6b4225';
-      rr(ctx, -9, -4, 18, 6, 3); ctx.fill();
-      ctx.strokeStyle = '#2a180d'; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(-6, -1); ctx.lineTo(0, 2.4); ctx.lineTo(6, -1); ctx.stroke();
+      // a bright rim: against a brown street a dark slipper disappears, and this one costs health
+      ctx.fillStyle = '#4a2a16';
+      rr(ctx, -12, -6, 24, 12, 6); ctx.fill();
+      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = '#8a5a2e';
+      rr(ctx, -10.5, -5, 21, 7, 3.5); ctx.fill();
+      ctx.strokeStyle = '#2a180d'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(-7, -1); ctx.lineTo(0, 3); ctx.lineTo(7, -1); ctx.stroke();
       ctx.restore();
     }
     this.projDraws = out;
@@ -3093,7 +3096,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r39 · 07:56';
+  const BUILD = 'r39 · 07:58';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
