@@ -585,6 +585,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.score = 0; this.combo = 0; this.maxCombo = 0; this.comboTimer = 0;
     this.time = 0; this.state = 'play'; this.wave = 0;
     this.stats = { hits: 0, hitsTaken: 0, kills: 0, dmgDealt: 0, dmgTaken: 0, parries: 0, finishers: 0, waves: [], startTime: 0, crates: 0, pickups: 0 };
+    this.hintTray = 0; this.trayHintShown = false;
     this.buildProps();
     this.nextWave();
   };
@@ -751,6 +752,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         // heavy. Without this a player with no heavy energy could stand there forever, and a fight
         // with no way through is not a puzzle, it is a wall.
         e.guardHits = (e.guardHits || 0) + 1;
+        // the first time a punch rings off the tray, say the way through once. a mechanic the player
+        // cannot discover is a mechanic that does not exist, and this one is the only enemy in the
+        // game that refuses a plain punch.
+        if (!this.trayHintShown) { this.trayHintShown = true; this.hintTray = 3.4; }
         if (e.guardHits >= 3) { e.guardHits = 0; e.shieldDown = 1.1; }
         this.addText(e.x, feetY(e.z) - e.def.h - 4, 'صاج', '#cfe0ea', 13);
         this.sparks.push({ x: e.x + p.face * 7, y: feetY(e.z) - e.def.h * 0.52, a: (p.face > 0 ? 0.2 : Math.PI - 0.2), life: 0.16, max: 0.16, len: 12, w: 2 });
@@ -828,6 +833,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     for (const e of this.enemies) { if (e.shieldDown > 0) e.shieldDown = Math.max(0, e.shieldDown - dt); if (e.blockT > 0) e.blockT = Math.max(0, e.blockT - dt); }
     const p = this.player;
     if (p && p.flash > 0) { p.flash -= dt; if (p.flash < 0) p.flash = 0; }
+    if (this.hintTray > 0) this.hintTray = Math.max(0, this.hintTray - dt);
     if (p && p.weaponT > 0) {
       p.weaponT = Math.max(0, p.weaponT - dt);
       if (p.weaponT === 0) this.addText(p.x, feetY(p.z) - 150, 'خلصت', '#c9c2b0', 13);
@@ -3810,6 +3816,27 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   /* The dodge had no way to be discovered: it is a flick of the stick, and nothing on screen ever
      said so. One line teaches it - on the first wave only, until the player dodges once, and never
      again after that (the page remembers). It sits above the controls, never on them. */
+  /* the tray's one line of teaching: shown once, the first time a punch rings off the sheet, and
+     never again in that run. It sits above the buttons where the player's eye already is after a
+     hit, not in a corner. */
+  Renderer.prototype.drawTrayHint = function (g) {
+    this.trayHintDraws = [];
+    if (!(g.hintTray > 0) || g.state !== 'play') return;
+    const ctx = this.ctx;
+    const k = clamp(g.hintTray / 3.4, 0, 1);
+    const a = k > 0.85 ? (1 - k) / 0.15 : Math.min(1, k / 0.25);
+    const y = 604;
+    this.trayHintDraws.push({ x: 180, y: y, text: 'الصاج بيتكسر بالضربة التقيلة', alpha: a });
+    ctx.save();
+    ctx.globalAlpha = 0.86 * a;
+    ctx.fillStyle = 'rgba(18,10,14,0.82)';
+    rr(ctx, 26, y - 22, 308, 30, 8); ctx.fill();
+    ctx.strokeStyle = 'rgba(242,193,78,0.75)'; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.globalAlpha = a;
+    txt(ctx, 'الصاج بيتكسر بالضربة التقيلة', 180, y, { size: 13, weight: 700, color: '#ffe9a8', align: 'center' });
+    ctx.restore();
+  };
+
   Renderer.prototype.drawDodgeHint = function (g) {
     this.hintDraws = [];
     if (!g.hintDodge || g.dodgeDone) return;
@@ -3934,6 +3961,23 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       ctx.lineWidth = 2.2;
       rr(ctx, hpX - 1, hpY - 1, hpW + 2, 18, 9); ctx.stroke();
       ctx.restore();
+    }
+
+    // the shouma's clock, under the health bar: a weapon that runs out with no visible countdown is
+    // a weapon the player only notices when it is already gone. the bar is the pickup's own icon
+    // plus the seconds it has left, so it reads without a word.
+    if (p.weaponT > 0) {
+      const wW = 78, wX = hpX, wY = hpY + 20;
+      ctx.fillStyle = 'rgba(0,0,0,0.55)'; rr(ctx, wX, wY, wW, 8, 4); ctx.fill();
+      ctx.fillStyle = '#a9702f';
+      rr(ctx, wX + 1.5, wY + 1.5, (wW - 3) * clamp(p.weaponT / 25, 0, 1), 5, 2.5); ctx.fill();
+      ctx.strokeStyle = 'rgba(58,34,20,0.9)'; ctx.lineWidth = 1.4;
+      rr(ctx, wX, wY, wW, 8, 4); ctx.stroke();
+      // the stick itself, small, at the left of the bar
+      ctx.strokeStyle = '#3a2214'; ctx.lineWidth = 5.4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(wX - 9, wY + 9); ctx.lineTo(wX - 3, wY - 1); ctx.stroke();
+      ctx.strokeStyle = '#8a5524'; ctx.lineWidth = 3.2; ctx.stroke();
+      ctx.lineCap = 'butt';
     }
 
     txt(ctx, 'فول مان', hpX + 2, 72, { size: 13, weight: 900, color: '#ffd166', align: 'left' });
@@ -4451,7 +4495,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     if (g.state === 'play') this.drawControls(g);
     // on top of the controls: the ring is around the stick, and the stick's own pad would paint
     // over its lower half if this went first
-    if (g.state !== 'title') this.drawDodgeHint(g);
+    if (g.state !== 'title') { this.drawDodgeHint(g); this.drawTrayHint(g); }
     ctx.restore();
   };
 
@@ -4493,7 +4537,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r110 · 19:37';
+  const BUILD = 'r111 · 19:58';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
