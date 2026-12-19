@@ -13,7 +13,7 @@ measure exactly zero, and it counts which voices a real fight actually fires.
     python3 check-sound.py --control   # positive control: the master gain is forced to zero, so every
                                        # voice must measure silent and this check must fail
 """
-import argparse, json, os, re, subprocess, sys, tempfile
+import argparse, json, os, re, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DIST = os.path.join(HERE, '..', 'src', 'dist', 'index.html')

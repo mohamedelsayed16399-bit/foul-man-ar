@@ -13,11 +13,27 @@ for f in qa/check-*.py; do
 done
 echo "--- controls (each of these must FAIL, and the script says so itself) ---"
 for f in qa/check-audit.py qa/check-blur.py qa/check-hash.py qa/check-mix.py qa/check-offline.py \
-         qa/check-perf.py qa/check-sound.py qa/check-stage.py qa/check-variant.py; do
+         qa/check-sound.py qa/check-stage.py qa/check-variant.py; do
   if python3 "$f" --control >/dev/null 2>&1; then echo "CONTROL-OK $f"; else echo "CONTROL-BROKEN $f"; fail=1; fi
 done
-for pair in "qa/check-endless.js --flat" "qa/check-general.js --nocharge" "qa/check-hero.js --nomarker" "qa/check-haptic.js --nobuzz" "qa/check-shield.js --noshield" "qa/check-weapon.js --noweapon" "qa/check-hints.js --nohint" "qa/check-layout.js --tight"; do
-  set -- $pair
-  if node "$1" "$2" >/dev/null 2>&1; then echo "CONTROL-OK $pair"; else echo "CONTROL-BROKEN $pair"; fail=1; fi
+# Two conventions live in this folder and the runner has to know which is which, or it mislabels a
+# working control as broken and a blind one as fine:
+#   exit 0  the check reports "CONTROL OK" itself - its inner assertions failed as they must
+#   exit !0 the control arm exits non-zero on purpose, the way check-pause-quit.js --legacy does
+# Entries below say which they are. check-perf.py has no control arm at all: it measures a budget,
+# it does not assert a fix, so it is not in this list.
+for pair in "0 qa/check-endless.js --flat" "0 qa/check-general.js --nocharge" "0 qa/check-hero.js --nomarker" \
+            "1 qa/check-haptic.js --nobuzz" "1 qa/check-shield.js --noshield" "1 qa/check-weapon.js --noweapon" \
+            "1 qa/check-hints.js --nohint" "1 qa/check-layout.js --tight" \
+            "1 qa/check-pause-quit.js --legacy" "1 qa/check-latch.js --legacy"; do
+  want=${pair%% *}
+  set -- ${pair#* }
+  node "$1" "$2" >/dev/null 2>&1
+  got=$?
+  if { [ "$want" = 0 ] && [ "$got" = 0 ]; } || { [ "$want" = 1 ] && [ "$got" != 0 ]; }; then
+    echo "CONTROL-OK $1 $2"
+  else
+    echo "CONTROL-BROKEN $1 $2 (exit $got, wanted $want)"; fail=1
+  fi
 done
 exit $fail
