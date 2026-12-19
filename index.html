@@ -595,6 +595,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.time = 0; this.state = 'play'; this.wave = 0;
     this.stats = { hits: 0, hitsTaken: 0, kills: 0, dmgDealt: 0, dmgTaken: 0, parries: 0, finishers: 0, waves: [], startTime: 0, crates: 0, pickups: 0 };
     this.hintTray = 0; this.trayHintShown = false;
+    // the second man is the reason to block, and the game says so once, the first time two men are
+    // on the street at the same time. Wave 1 teaches punching by letting the player win the opening;
+    // wave 2 is where a second body makes guarding the answer, so that is the moment to name it.
+    this.hintSecond = 0; this.secondHintShown = false;
     this.buildProps();
     this.nextWave();
   };
@@ -849,6 +853,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     const p = this.player;
     if (p && p.flash > 0) { p.flash -= dt; if (p.flash < 0) p.flash = 0; }
     if (this.hintTray > 0) this.hintTray = Math.max(0, this.hintTray - dt);
+    if (this.hintSecond > 0) this.hintSecond = Math.max(0, this.hintSecond - dt);
+    if (!this.secondHintShown && !FM.NO_SECOND_HINT && this.wave >= 2 &&
+        this.enemies.filter(e => !e.dead).length >= 2) { this.secondHintShown = true; this.hintSecond = 3.4; }
     if (p && p.weaponT > 0) {
       p.weaponT = Math.max(0, p.weaponT - dt);
       if (p.weaponT === 0) this.addText(p.x, feetY(p.z) - 150, 'خلصت', '#c9c2b0', 13);
@@ -4113,6 +4120,28 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.restore();
   };
 
+  /* The second teaching line, and the only one about guarding: it fires the first time two men are
+     on the street together, once per run. One line, first time, never again - a line that repeats is
+     a line the player learns to ignore. It sits at y=146, below the tray line, so the two can never
+     cover each other or a button. */
+  Renderer.prototype.drawSecondHint = function (g) {
+    this.secondHintDraws = [];
+    if (!(g.hintSecond > 0) || g.state !== 'play') return;
+    const ctx = this.ctx;
+    const k = clamp(g.hintSecond / 3.4, 0, 1);
+    const a = k > 0.85 ? (1 - k) / 0.15 : Math.min(1, k / 0.25);
+    const y = 146;
+    this.secondHintDraws.push({ x: 156, y: y, x0: 24, x1: 24 + 264, text: 'التاني هو سبب الصد', alpha: a });
+    ctx.save();
+    ctx.globalAlpha = 0.86 * a;
+    ctx.fillStyle = 'rgba(18,10,14,0.82)';
+    rr(ctx, 24, y - 21, 264, 28, 8); ctx.fill();
+    ctx.strokeStyle = 'rgba(242,193,78,0.75)'; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.globalAlpha = a;
+    txt(ctx, 'التاني هو سبب الصد', 156, y, { size: 12.5, weight: 700, color: '#ffe9a8', align: 'center' });
+    ctx.restore();
+  };
+
   Renderer.prototype.drawDodgeHint = function (g) {
     this.hintDraws = [];
     if (!g.hintDodge || g.dodgeDone) return;
@@ -4820,7 +4849,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     if (g.state === 'play') this.drawControls(g);
     // on top of the controls: the ring is around the stick, and the stick's own pad would paint
     // over its lower half if this went first
-    if (g.state !== 'title') { this.drawDodgeHint(g); this.drawTrayHint(g); }
+    if (g.state !== 'title') { this.drawDodgeHint(g); this.drawTrayHint(g); this.drawSecondHint(g); }
     ctx.restore();
   };
 
@@ -4862,7 +4891,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r132 · 21:29';
+  const BUILD = 'r133 · 21:36';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
