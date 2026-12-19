@@ -309,3 +309,11 @@ https://mohamedelsayed16399-bit.github.io/foul-man-ar/
 
 Verify a publish by fetching the live page and comparing bytes with `dist/index.html`, then read
 `window.BUILD` — the same stamp is printed in the footer.
+
+## Publishing: one lease per upload
+
+A cloud-browser lease that is reused for a second upload stages the file as `index (2).html`, and
+GitHub commits it under that name while the real `index.html` stays on the old build. That happened
+twice on 2026-12-19 and both times `cmp` against `dist/index.html` was what caught it (BLOB_DIFF).
+The rule: acquire a fresh lease for every upload, and read the staged file name on the page before
+pressing commit. If it says `index (2).html`, release the lease and start a new one.
