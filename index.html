@@ -3204,6 +3204,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.save();
     ctx.fillStyle = 'rgba(8,4,10,0.8)'; ctx.fillRect(0, 0, W, H);
     txt(ctx, 'خلصت الموجة ' + g.wave, 180, 150, { size: 22, weight: 900, color: '#8ef0a4', outline: 'rgba(10,30,16,0.9)', ow: 5 });
+    // the wave bonus lands on this panel, not on the street: the panel opens on the same frame the
+    // wave clears, so a number drawn on the street is a number under this overlay
+    txt(ctx, '+' + (250 * g.wave), 306, 152, { size: 16, weight: 900, color: '#ffe27a', align: 'right' });
     txt(ctx, 'اختار ترقية', 180, 186, { size: 16, weight: 700, color: '#ffd9a8' });
     const cards = g.upgradeChoices;
     let y = 232;
@@ -3272,6 +3275,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     txt(ctx, String(g.score), 180, 306, { size: 52, weight: 900, color: '#ffe9a8', outline: 'rgba(20,20,10,0.9)', ow: 6 });
     txt(ctx, 'أعلى كومبو: ' + g.maxCombo + ' ضربة', 180, 344, { size: 13, weight: 700, color: 'rgba(255,230,200,0.8)' });
     txt(ctx, 'أبعد موجة: ' + (g.bestWave || 0), 180, 366, { size: 12, weight: 700, color: 'rgba(255,220,180,0.8)' });
+    txt(ctx, 'مكافأة آخر موجة +' + (250 * g.wave), 180, 386, { size: 11, weight: 700, color: 'rgba(255,226,122,0.9)' });
     const b1 = ctx.createLinearGradient(0, 390, 0, 442);
     b1.addColorStop(0, '#ffcf5a'); b1.addColorStop(1, '#d97a1e');
     ctx.fillStyle = b1; rr(ctx, 62, 390, 236, 52, 26); ctx.fill();
@@ -3404,7 +3408,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r59 · 13:08';
+  const BUILD = 'r60 · 13:10';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
