@@ -1654,45 +1654,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.restore();
   }
 
-  function drawDog(ctx, f, t) {
-    const s = depthScale(f.z) * 1.62;
-    const px = f.x, py = feetY(f.z);
-    const tint = f.flash > 0.05;
-    ctx.save();
-    ctx.globalAlpha = 0.3; ctx.fillStyle = '#000';
-    ctx.beginPath(); ctx.ellipse(px, py + 2, 20 * s, 6 * s, 0, 0, TAU); ctx.fill();
-    ctx.restore();
-    ctx.save();
-    ctx.translate(px, py); ctx.scale(f.face * s, s);
-    if (f.state === 'down' || f.state === 'dying') ctx.rotate(-1.2);
-    const gait = Math.sin(f.walkPhase || 0) * 0.5;
-    const col = tint ? '#fff' : '#a97c50', dark = '#3a2418';
-    // legs
-    ctx.strokeStyle = tint ? '#fff' : '#8d6438'; ctx.lineWidth = 4; ctx.lineCap = 'round';
-    [[-12, gait], [-7, -gait], [9, -gait], [14, gait]].forEach(([lx, a]) => {
-      ctx.beginPath(); ctx.moveTo(lx, -20); ctx.lineTo(lx + a * 5, 0); ctx.stroke();
-    });
-    // body
-    ctx.beginPath(); ctx.ellipse(0, -26, 18, 10, 0, 0, TAU);
-    ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = dark; ctx.lineWidth = 2; ctx.stroke();
-    // tail
-    ctx.beginPath(); ctx.moveTo(-16, -30);
-    ctx.quadraticCurveTo(-26, -38 - Math.sin(t * 12) * 3, -30, -30);
-    ctx.strokeStyle = tint ? '#fff' : col; ctx.lineWidth = 3.4; ctx.stroke();
-    // head
-    ctx.beginPath(); ctx.ellipse(17, -32, 9, 7.5, -0.2, 0, TAU);
-    ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = dark; ctx.lineWidth = 2; ctx.stroke();
-    // ear + snout + eye
-    if (!tint) {
-      ctx.beginPath(); ctx.moveTo(14, -38); ctx.lineTo(18, -46); ctx.lineTo(21, -37); ctx.closePath();
-      ctx.fillStyle = '#7d5730'; ctx.fill();
-      ctx.beginPath(); ctx.ellipse(25, -30, 4.5, 3, 0, 0, TAU); ctx.fillStyle = '#7d5730'; ctx.fill();
-      ctx.fillStyle = '#140d09';
-      ctx.beginPath(); ctx.arc(20, -34, 1.6, 0, TAU); ctx.fill();
-    }
-    ctx.restore();
-  }
-
   FM.drawHuman = drawHuman;
   FM.drawDog = drawDog;
   FM.PAL = PAL;
