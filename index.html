@@ -2,10 +2,10 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<title>فول مان — خناقات شوارع مصرية</title>
+<title>فول مان · خناقات شوارع مصرية</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#12090f">
-<meta name="description" content="فول مان — لعبة خناقة شوارع مصرية. العب في المتصفح من غير تحميل ومن غير إعلانات.">
+<meta name="description" content="فول مان · لعبة خناقة شوارع مصرية. العب في المتصفح من غير تحميل ومن غير إعلانات.">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -2454,11 +2454,24 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.trail = [];
     this.bd = document.createElement('canvas');
     this.bd.width = W * 2; this.bd.height = H * 2;
-    const b = this.bd.getContext('2d');
-    b.scale(2, 2);
-    paintBackdrop(b);
+    this.repaintBackdrop();
     this.resize();
   }
+
+  // The backdrop is baked once, and it carries every street label, so it carries whatever font was
+  // available at that moment. If Cairo arrives after the first bake, this repaints it. paintBackdrop
+  // takes no rng, so repainting cannot move the visual stream: same inputs, same pixels.
+  Renderer.prototype.repaintBackdrop = function () {
+    const b = this.bd.getContext('2d');
+    b.setTransform(1, 0, 0, 1, 0, 0);
+    b.clearRect(0, 0, this.bd.width, this.bd.height);
+    b.save();
+    b.scale(2, 2);
+    paintBackdrop(b);
+    b.restore();
+    this.backdropPaints = (this.backdropPaints || 0) + 1;
+    if (FM.tag) FM.tag('backdrop-painted', { n: this.backdropPaints });
+  };
 
   Renderer.prototype.resize = function () {
     const cssW = window.innerWidth, cssH = window.innerHeight;
@@ -3436,7 +3449,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r62 · 13:23';
+  const BUILD = 'r63 · 13:27';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
@@ -3711,10 +3724,14 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     requestAnimationFrame(frame);
   }
   if (document.fonts && document.fonts.load) {
-    Promise.race([
-      Promise.all([document.fonts.load('900 40px Cairo'), document.fonts.load('700 20px Cairo')]),
-      new Promise(res => setTimeout(res, 1500))
-    ]).then(begin).catch(begin);
+    const fontReady = Promise.all([document.fonts.load('900 40px Cairo'), document.fonts.load('700 20px Cairo')]);
+    let started = false;
+    const start = () => { if (!started) { started = true; begin(); } };
+    Promise.race([fontReady, new Promise(res => setTimeout(res, 1500))]).then(start).catch(start);
+    // the timeout above keeps a broken font from hanging the game, but it also lets the first bake
+    // happen with the fallback. when Cairo does arrive, bake again: the labels are drawn once, and
+    // they would otherwise keep the fallback for the whole session
+    fontReady.then(() => { if (started && R && R.repaintBackdrop) R.repaintBackdrop(); }).catch(() => {});
   } else begin();
 })();
 
