@@ -3238,7 +3238,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.restore();
     // the hint points at the joystick, which is a SCREEN control: drawn in screen space, after the
     // camera transform is gone, or it lands 1.35x too big and half off the bottom of the screen
-    if (g.state !== 'title') this.drawDodgeHint(g);
 
     // white impact flash
     if (g.flashScreen > 0.02) {
@@ -3289,6 +3288,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     else if (g.state === 'gameover') this.drawGameOver(g);
     else if (g.state === 'victory') this.drawVictory(g);
     if (g.state === 'play') this.drawControls(g);
+    // on top of the controls: the ring is around the stick, and the stick's own pad would paint
+    // over its lower half if this went first
+    if (g.state !== 'title') this.drawDodgeHint(g);
     ctx.restore();
   };
 
@@ -3330,7 +3332,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r50 · 11:24';
+  const BUILD = 'r50 · 11:27';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
