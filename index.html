@@ -262,6 +262,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.time = 0;
     this.hitstop = 0;
     this.shake = 0;
+    this.punch = 0;
     this.slowmo = 0;
     this.flashScreen = 0;
     this.input = { x: 0, z: 0, punch: false, heavy: false, block: false };
@@ -338,6 +339,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   Engine.prototype.start = function () {
     this.player = makePlayer();
     this.enemies = []; this.projectiles = []; this.particles = []; this.texts = []; this.rings = []; this.sparks = [];
+    this.punch = 0;
     this.pickups = []; this.props = [];
     this.score = 0; this.combo = 0; this.maxCombo = 0; this.comboTimer = 0;
     this.time = 0; this.state = 'play'; this.wave = 0;
@@ -452,6 +454,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     }
     if (opts.knockdown) this.slowmo = Math.max(this.slowmo, 0.16);
     this.shake = Math.max(this.shake, opts.knockdown ? 7 : 3.4);
+    this.punch = Math.max(this.punch, opts.knockdown ? 0.10 : 0.045);
     const fy = feetY(e.z) - e.def.h * 0.55;
     this.addParticles(e.x + p.face * -6, fy, opts.knockdown ? 16 : 8, crit ? '#ffe066' : '#fff2b0', opts.knockdown ? 1.5 : 1, 2.6);
     this.addText(e.x, fy - 16, (crit ? '×2 ' : '') + dmg, crit ? '#ffe066' : '#ffffff', crit ? 19 : 15);
@@ -469,6 +472,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.score += gain;
     this.addText(e.x, feetY(e.z) - e.def.h - 6, '+' + gain, '#ffd166', 16);
     this.shake = Math.max(this.shake, 6);
+    this.punch = Math.max(this.punch, 0.115);
     this.rings.push({ x: e.x, y: feetY(e.z) - (e.def.h || 126) * 0.5, r0: 8, r1: 54, life: 0.3, max: 0.3, w: 3.4 });
     Sfx.ko();
     if (this.rng() < 0.28) this.dropPickup(e.x, e.z);
@@ -519,6 +523,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     p.kbx = sign(p.x - fromX) * 130;
     this.hitstop = Math.max(this.hitstop, 0.07);
     this.shake = Math.max(this.shake, 6);
+    this.punch = Math.max(this.punch, 0.055);
     this.flashScreen = Math.max(this.flashScreen, 0.35);
     this.addParticles(p.x, feetY(p.z) - 58, 10, '#ff7a5c', 1.1, 2.6);
     this.addText(p.x, feetY(p.z) - 116, '-' + dmg, '#ff8f7a', 16);
@@ -924,6 +929,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.time += d;
     if (this.comboTimer > 0) { this.comboTimer -= d; if (this.comboTimer <= 0) this.combo = 0; }
     if (this.shake > 0) this.shake *= 0.88;
+    if (this.punch > 0) this.punch = Math.max(0, this.punch - dt * 0.42);
     if (this.flashScreen > 0) this.flashScreen -= dt * 2.4;
     if (this.attackGap > 0) this.attackGap -= d;
     if (this.bannerT > 0) this.bannerT -= dt;
@@ -2378,6 +2384,13 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
 
     const sh = g.shake;
     ctx.save();
+    // camera punch: a short zoom-in on impact so a hit lands in the hand, not just on the sprite
+    const pz = 1 + (g.punch || 0);
+    if (pz > 1.0005) {
+      ctx.translate(W / 2, H * 0.58);
+      ctx.scale(pz, pz);
+      ctx.translate(-W / 2, -H * 0.58);
+    }
     if (sh > 0.3) ctx.translate((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh);
     ctx.drawImage(this.bd, 0, 0, W, H);
     if (g.state !== 'title') this.drawWorld(g);
