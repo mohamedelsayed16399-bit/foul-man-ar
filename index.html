@@ -338,6 +338,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.comboTimer = 0;
     this.maxCombo = 0;
     this.best = 0;
+    this.bestWave = 0;      // the deepest wave ever reached, across runs (the page persists it)
     this.wave = 0;
     this.permits = 1;
     this.attackGap = 0;
@@ -430,6 +431,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
 
   Engine.prototype.nextWave = function () {
     this.wave++;
+    if (this.wave > this.bestWave) this.bestWave = this.wave;
     this.spawnN = 0;
     const def = waveDef(this.wave, this.rng);
     this.waveQueue = def.map((type, i) => ({ type, delay: (this.wave >= 6 ? 8.0 : 0.35) + i * (this.wave >= 5 ? 1.05 : 0.85) }));
@@ -3061,7 +3063,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
     rr(ctx, 110, 190, 140, 26, 13); ctx.fill();
     ctx.strokeStyle = 'rgba(242,193,78,0.5)'; ctx.lineWidth = 1.4; ctx.stroke();
-    txt(ctx, 'أعلى رقم  ' + (g.best || 0), 180, 203, { size: 12, weight: 700, color: '#ffd9a8' });
+    txt(ctx, 'أعلى رقم  ' + (g.best || 0) + '   ·   أبعد موجة  ' + (g.bestWave || 0), 180, 203, { size: 12, weight: 700, color: '#ffd9a8' });
 
     // ---- poster: hero vs the neighbourhood ----
     const mk = (type, x, z, face, state, extra) => Object.assign({
@@ -3176,6 +3178,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     txt(ctx, 'نقط', 180, 366, { size: 13, weight: 700, color: 'rgba(255,220,180,0.7)' });
     txt(ctx, 'أعلى كومبو: ' + g.maxCombo + ' ضربة  ·  قتلت ' + g.stats.kills, 180, 400, { size: 12, weight: 700, color: 'rgba(255,220,180,0.75)' });
     txt(ctx, 'أعلى رقم: ' + g.best, 180, 424, { size: 13, weight: 900, color: '#8ef0a4' });
+    txt(ctx, 'أبعد موجة: ' + (g.bestWave || 0), 180, 444, { size: 12, weight: 700, color: 'rgba(255,220,180,0.8)' });
     const bg = ctx.createLinearGradient(0, 460, 0, 512);
     bg.addColorStop(0, '#ffcf5a'); bg.addColorStop(1, '#d97a1e');
     ctx.fillStyle = bg; rr(ctx, 76, 460, 208, 52, 26); ctx.fill();
@@ -3296,6 +3299,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   function readBest() {
     try { return Number(localStorage.getItem('foulman.best') || 0) || 0; } catch (e) { return 0; }
   }
+  function readWave() {
+    try { return Number(localStorage.getItem('foulman.wave') || 0) || 0; } catch (e) { return 0; }
+  }
+  function storeWave(v) {
+    try { localStorage.setItem('foulman.wave', String(v)); } catch (e) { }
+  }
   function muted() {
     try { return localStorage.getItem('foulman.muted') === '1'; } catch (e) { return false; }
   }
@@ -3313,7 +3322,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r48 · 10:27';
+  const BUILD = 'r49 · 10:56';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
@@ -3325,6 +3334,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
 
   const g = new FM.Engine({ seed: demo ? Number(params.get('seed') || 7) : (Date.now() % 100000), bot: demo, hintDodge: !dodged() });
   g.best = readBest();
+  g.bestWave = readWave();
   FM.Sfx.on = !muted();      // the player's choice, remembered between runs
   g.joy = { x: FM.UI.joy.x, y: FM.UI.joy.y, active: false, kx: 0, ky: 0 };
   g.btns = { punch: false, heavy: false, block: false };
@@ -3336,6 +3346,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
 
   // the record has to survive closing the tab, not only a finished run: persist the highest score
   // seen, and never rewrite the same number twice
+  let savedWave = readWave();
+  function persistWave(v) {
+    if (!(v > savedWave)) return;
+    savedWave = v;
+    storeWave(v);
+  }
   let savedBest = -1;
   function persistBest(v) {
     if (!(v > savedBest)) return;
@@ -3523,7 +3539,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     }
     if (acc > STEP * 6) acc = 0;
     if (g.state === 'gameover' || g.state === 'victory' || g.state === 'dying') saveBest();
-    if (g.wave !== lastWave) { lastWave = g.wave; if (g.score > 0) persistBest(Math.max(g.best, g.score)); }
+    if (g.wave !== lastWave) { lastWave = g.wave; if (g.score > 0) persistBest(Math.max(g.best, g.score)); persistWave(g.bestWave); }
     if (g.dodgeDone) rememberDodge();     // the dodge hint is never shown again after the first one
     const t1 = performance.now();
     R.render(g, dt);
@@ -3536,7 +3552,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   window.addEventListener('resize', () => R.resize());
   window.addEventListener('orientationchange', () => setTimeout(() => R.resize(), 120));
   document.addEventListener('visibilitychange', () => { last = performance.now(); acc = 0; });
-  window.addEventListener('pagehide', () => { if (g.score > 0) persistBest(Math.max(g.best, g.score)); });
+  window.addEventListener('pagehide', () => { if (g.score > 0) persistBest(Math.max(g.best, g.score)); persistWave(g.bestWave); });
 
   /* ---------------- build fingerprint ---------------- */
   // the stamp the eye reads is the badge; the stamp a tool reads is this one, so a harness never has
