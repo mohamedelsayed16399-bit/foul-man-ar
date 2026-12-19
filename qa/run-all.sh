@@ -27,7 +27,7 @@ for pair in "0 qa/check-endless.js --flat" "0 qa/check-general.js --nocharge" "0
             "1 qa/check-hints.js --nohint" "1 qa/check-layout.js --tight" \
             "1 qa/check-pause-quit.js --legacy" "1 qa/check-latch.js --legacy" \
             "0 qa/check-opening.js --noswing" "0 qa/check-opening.js --burst" \
-            "1 qa/check-botlag.js --sharpeyes" "0 qa/check-secondhint.js --nohint" "0 qa/check-proj.js --nodraw" "1 qa/check-layout.js --moved" "1 qa/check-proj.js --moved" "0 qa/check-firstrun.js --legacy"; do
+            "1 qa/check-botlag.js --sharpeyes" "0 qa/check-secondhint.js --nohint" "0 qa/check-proj.js --nodraw" "1 qa/check-layout.js --moved" "1 qa/check-proj.js --moved" "0 qa/check-firstrun.js --legacy" "1 qa/hunt-stall.js --legacy"; do
   want=${pair%% *}
   set -- ${pair#* }
   node "$1" "$2" >/dev/null 2>&1
