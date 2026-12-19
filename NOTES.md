@@ -339,3 +339,60 @@ getting up is that same silhouette tipping up on a bracing arm with the legs sho
 Measured by qa/check-down.js: settled 2.83:1, 3.5 heads long, zero holes; the fall and the get-up
 have zero holes at every sampled frame. The control (the assembled body behind FM.SKIP_FALLEN) fails
 on length, aspect and continuity.
+
+## The pause screen is not allowed to throw the run away
+
+«كمّل» and «من الأول» sat 73 px apart on the pause panel - a thumb width - and the second one wiped
+the run. The fix is not a wider gap: the restart is not on the pause panel at all any more, so there
+is nothing to miss. On the victory panel, where a restart is legitimate, it takes two taps: the first
+arms it for 2.2 s and the label turns red and says «متأكد؟ اضغط تاني», the second spends it, and the
+arm disarms itself if the window passes. A button left armed turns the next stray tap into the
+destructive one. qa/check-pause-quit.js drives the real pointer handler at the coordinate where the
+old button was drawn and asserts the state, the score and the wave are untouched; the control
+(FM.LEGACY_QUIT) fails all of it.
+
+## Nothing the player holds may stay held
+
+An input assigned on press and never assigned on release latches: the man walks into the wall
+forever. The touch path here was already clean (onUp clears, pointercancel is bound). What latched
+was a held key whose keyup never arrives - alt-tab, a phone call, the tab going hidden. One
+clearInput() now zeroes keys, button flags, the stick and the four input values, and runs on blur and
+on visibilitychange. qa/check-latch.js holds and releases every input the game reads and asserts zero
+on the next frame; the control (FM.LEGACY_LATCH) fails four of them.
+
+## A gate has to be able to fail in both directions
+
+check-opening used to gate the first blow that LANDS. On r131 that read 11.33 s on one seed - not
+because the street was quiet but because the competent bot parries everything with the 0.24 window.
+That is evidence the bot is good, not that the player faces no pressure. The gate now watches the
+first blow LAUNCHED (0.50-5.00 s) and proves it can go red both ways: --noswing (nobody ever
+commits, first swing never) and --burst (every man commits on his first frame, 0.37 s). A gate that
+can only fail one way is half a gate.
+
+check-botlag used to gate a 15% damage gap. Measured, the sharp bot's damage ran 120 to 289 across
+ten seeds and the lagged bot won 7 runs to the sharp one's 6: the spread is several times the lag's
+whole effect, so the threshold was noise wearing a number. It now pins the property that is exact and
+stable - the snapshot the bot decides from is 0.249 s old with lag and 0.000 s with it removed - and
+prints damage, hits and wins without gating them. Control: --sharpeyes.
+
+## run-all.sh had its control section inverted
+
+It printed CONTROL-OK when a control passed, and set the runner's exit to red whenever a control did
+its job - so the runner was red on every run and the greens were read off the check list instead.
+Each entry now declares whether its control arm exits 0 or non-zero, and check-perf.py is out of the
+list because a budget measure has no fix to remove. The lesson is not "the checks were fake": it is
+that a section nobody can read is a section nobody reads.
+
+## raw.githubusercontent.com can serve a stale file for minutes
+
+Three cache-busted requests to raw.githubusercontent.com returned the old qa/run-all.sh after the
+commit had landed, while github.com/.../raw/main returned the new file immediately. Before concluding
+a commit failed, check the blob or the /raw/ redirect; do not commit the same change twice.
+
+## The general's charge has to be steppable-out-of
+
+The lane test allowed 0.2 of depth and the player's depth tops out at 0.52, so a general who squared
+up past the middle of the street left 0.12 of daylight and the step out was not a dodge: 24 damage
+standing still, 24 after stepping out. His lane is now clamped to 0.16-0.40 and the lane test is
+0.10, so stepping out costs him the hit (24 in the lane, 0 after stepping out) and he still ends
+stunned against the wall. Found by arithmetic in qa/check-general.js, not by eye.
