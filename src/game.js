@@ -75,6 +75,10 @@
     // under the time a person needs to see the "!" and answer it. The fastest enemy in the game is
     // allowed to be fast; it is not allowed to be unanswerable.
     dog:    { hp: 30,  dmg: 5,  spd: 132, spz: 0.74, range: 36, wind: 0.30, act: 0.09, rec: 0.62, h: 66,  sc: 120,  kbr: 1.3,  mass: 0.55, low: true },
+    // the tray: a man walking behind a bakery tray. Light punches ring off it and cost him nothing,
+    // so the only ways past him are the heavy (it knocks the tray aside for a beat) or getting
+    // behind him. Slow on his feet, because a wall that also runs is not a puzzle, it is a wall.
+    tray:   { hp: 64,  dmg: 9,  spd: 42,  spz: 0.30, range: 50, wind: 0.62, act: 0.12, rec: 0.66, h: 136, sc: 200,  kbr: 0.5,  mass: 1.8, shield: true },
     boss:   { hp: 300, dmg: 8, spd: 60,  spz: 0.42, range: 60, wind: 0.58, act: 0.14, rec: 0.62, h: 178, sc: 2500, kbr: 0.16, mass: 4.0, boss: true }
     ,
     // the second boss: no slam and no summons. He runs at you. The wall is the punish window:
@@ -85,7 +89,7 @@
   const WAVES = [
     ['thug', 'thug', 'thug', 'thug'],
     ['thug', 'thug', 'thug', 'thrower'],
-    ['thug', 'dog', 'brute', 'thug', 'thrower', 'thug'],
+    ['thug', 'dog', 'brute', 'tray', 'thrower', 'thug'],
     ['thug', 'thrower', 'brute', 'dog', 'thug', 'brute', 'thrower'],
     ['saes', 'saes', 'thug', 'brute', 'dog', 'saes', 'thrower', 'saes'],
     ['boss', 'saes', 'brute', 'thrower', 'saes', 'dog']
@@ -389,7 +393,7 @@
 
   function waveDef(n, rng) {
     if (n <= WAVES.length) return WAVES[n - 1].slice();
-    const pool = ['thug', 'thug', 'saes', 'brute', 'thrower', 'dog', 'saes'];
+    const pool = ['thug', 'thug', 'saes', 'brute', 'thrower', 'dog', 'tray', 'saes'];
     const out = [];
     // wave 8 of endless is a boss fight with three men behind him, not a crowd with a boss in it:
     // eight bodies plus a boss is a wall, and the measured run dies there without seeing him
@@ -536,7 +540,7 @@
       kbx: 0, dead: false, dying: 0, deathT: 0,
       side: rng() < 0.5 ? -1 : 1, zOff: (rng() - 0.5) * 0.26,
       token: false, think: 0, bob: 0,
-      specialCd: 2.5, throwCd: 1.6 + rng() * 1.4, phase: 0, roar: 0
+      specialCd: 2.5, throwCd: 1.6 + rng() * 1.4, phase: 0, roar: 0, shieldDown: 0, blockT: 0
     };
   }
   FM.Engine = Engine;
@@ -707,6 +711,24 @@
   Engine.prototype.hitEnemy = function (e, baseDmg, opts) {
     if (e.dead) return 0;
     const p = this.player;
+    // the tray: a light hit that arrives on the side he is facing rings off the metal and costs him
+    // nothing at all. The way through is the heavy - it knocks the tray aside for a beat - or the
+    // player walking round him. Everything else in the game can be mashed; this one cannot.
+    if (e.def && e.def.shield && !e.shieldDown && e.state !== 'down' && !opts.knockdown) {
+      const fromFront = sign(p.x - e.x) === (e.face || 1);
+      const heavy = (opts.hs || 0) >= 0.075;
+      if (fromFront && !heavy) {
+        e.blockT = 0.18;
+        this.addText(e.x, feetY(e.z) - e.def.h - 4, 'صاج', '#cfe0ea', 13);
+        this.sparks.push({ x: e.x + p.face * 7, y: feetY(e.z) - e.def.h * 0.52, a: (p.face > 0 ? 0.2 : Math.PI - 0.2), life: 0.16, max: 0.16, len: 12, w: 2 });
+        Sfx.hit(0.3, 'block');
+        Buzz.play(6);
+        p.kbx = -p.face * 26;
+        this.shake = Math.max(this.shake, 2);
+        return 0;
+      }
+      if (fromFront && heavy) e.shieldDown = 0.9;
+    }
     let dmg = baseDmg * p.dmgMul;
     let crit = false;
     if (p.crit > 0 && this.rng() < p.crit) { dmg *= 2; crit = true; }
@@ -768,6 +790,7 @@
   // whatever the hitstop or the slow-motion is doing to the world clock
   Engine.prototype.tickFlash = function (dt) {
     for (const e of this.enemies) if (e.flash > 0) { e.flash -= dt; if (e.flash < 0) e.flash = 0; }
+    for (const e of this.enemies) { if (e.shieldDown > 0) e.shieldDown = Math.max(0, e.shieldDown - dt); if (e.blockT > 0) e.blockT = Math.max(0, e.blockT - dt); }
     const p = this.player;
     if (p && p.flash > 0) { p.flash -= dt; if (p.flash < 0) p.flash = 0; }
   };

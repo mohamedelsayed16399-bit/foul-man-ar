@@ -311,6 +311,34 @@
   FM.downShift = downShift; FM.downDir = downDir;
   FM.DOWN_HALF = DOWN_HALF; FM.DOWN_REACH = DOWN_REACH; FM.DOWN_ANGLE = DOWN_ANGLE;
 
+  /* the tray: the man who fights behind a bakery tray. It has to be readable in one look - a sheet
+     of steel held across his chest - because the whole fight with him is "hit it and nothing
+     happens, so do something else". When the heavy knocks it aside it hangs down and away, which
+     is the player's one-beat window. */
+  function drawTray(ctx, f, t) {
+    const s = depthScale(f.z);
+    const down = f.shieldDown > 0;
+    const hit = (f.blockT || 0) > 0;
+    ctx.save();
+    ctx.translate(f.x + f.face * (down ? 21 : 11) * s, feetY(f.z) - f.def.h * (down ? 0.32 : 0.56) * s);
+    ctx.scale(s, s);
+    ctx.rotate(f.face * (down ? 0.62 : 0.05));
+    const g = ctx.createLinearGradient(-9, -13, 10, 13);
+    g.addColorStop(0, hit ? '#ffffff' : '#d9e1e6');
+    g.addColorStop(0.45, hit ? '#eaf1f5' : '#aeb9c0');
+    g.addColorStop(1, hit ? '#cdd7dd' : '#78838b');
+    ctx.beginPath(); ctx.ellipse(0, 0, 9.6, 13.6, 0, 0, TAU);
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = '#59646b'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(0, 0, 6.4, 9.7, 0, 0, TAU);
+    ctx.strokeStyle = 'rgba(255,255,255,0.34)'; ctx.lineWidth = 1.1; ctx.stroke();
+    if (hit) {
+      ctx.strokeStyle = 'rgba(255,246,214,0.85)'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.ellipse(0, 0, 12.4, 16.6, 0, 0, TAU); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function drawHuman(ctx, f, t, opts) {
     opts = opts || {};
     const type = f.type || 'player';
@@ -1731,7 +1759,7 @@
         txt(ctx, '!', f.x, y - (f.def.h || 98) - 26, { size: 20, weight: 900, color: k > 0.72 ? '#ff5555' : '#ffd166', outline: '#2a1010', ow: 3 });
       }
       if (f.kind === 'enemy' && f.type === 'dog') drawDog(ctx, f, t);
-      else { if (FM.tag) FM.tag('fighter', { type: f.type || 'player', z: f.z }); drawHuman(ctx, f, t); }
+      else { if (FM.tag) FM.tag('fighter', { type: f.type || 'player', z: f.z }); drawHuman(ctx, f, t); if (f.def && f.def.shield) drawTray(ctx, f, t); }
 
       // the moment the finisher becomes usable: the character himself lifts for a beat, here in
       // the middle of the screen where the player is already looking, instead of in a corner
