@@ -2378,6 +2378,75 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   FM._pose = { attackPose, enemyPose, POSE, P };
 
   /* ---------------- static street backdrop ---------------- */
+  // The second half of the campaign happens in a night market: same street, dressed. Drawn as an
+  // overlay on the baked street rather than a second scene, so the geometry the fights were tuned on
+  // does not move - only what is behind it.
+  function paintMarket(ctx) {
+    // the light drops and warms: a wash over the sky, not a new sky
+    const night = ctx.createLinearGradient(0, 0, 0, 470);
+    night.addColorStop(0, 'rgba(18,10,34,0.86)');
+    night.addColorStop(0.55, 'rgba(40,14,40,0.55)');
+    night.addColorStop(1, 'rgba(120,40,30,0.18)');
+    ctx.fillStyle = night; ctx.fillRect(0, 0, W, 470);
+
+    // awnings: striped canvas over the shopfronts, alternating so the row reads as a market
+    const awn = [[4, 300, 74], [86, 306, 62], [156, 298, 70], [234, 304, 58], [300, 300, 62]];
+    for (let i = 0; i < awn.length; i++) {
+      const [x, y, w] = awn[i];
+      ctx.fillStyle = i % 2 ? '#e8d6b0' : '#c8402f';
+      ctx.beginPath();
+      ctx.moveTo(x, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w - 5, y + 26); ctx.lineTo(x + 5, y + 26);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = i % 2 ? '#c8402f' : '#e8d6b0';
+      for (let k = 0; k < 4; k++) ctx.fillRect(x + 6 + k * (w - 12) / 4, y + 4, (w - 12) / 8, 22);
+      ctx.fillStyle = 'rgba(30,12,16,0.35)';
+      ctx.fillRect(x + 2, y + 26, w - 4, 4);
+    }
+
+    // bulbs on a slack wire: the thing that says "night market" faster than anything else
+    ctx.strokeStyle = 'rgba(20,12,20,0.55)'; ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (let x = 0; x <= W; x += 4) {
+      const y = 236 + Math.sin((x / W) * Math.PI * 2.4) * 12;
+      if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    for (let i = 0; i <= 11; i++) {
+      const x = 8 + i * 32, y = 236 + Math.sin((x / W) * Math.PI * 2.4) * 12 + 5;
+      const gl = ctx.createRadialGradient(x, y, 1, x, y, 14);
+      gl.addColorStop(0, 'rgba(255,214,140,0.85)');
+      gl.addColorStop(1, 'rgba(255,180,90,0)');
+      ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(x, y, 14, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#ffe6b0'; ctx.beginPath(); ctx.arc(x, y, 2.6, 0, TAU); ctx.fill();
+    }
+
+    // a fruit stall at the left curb and a cart at the right: silhouettes the fighters pass in front of
+    ctx.fillStyle = '#2a1a2a';
+    ctx.fillRect(6, 392, 78, 46);
+    ctx.fillStyle = '#3a2436';
+    ctx.fillRect(0, 384, 92, 10);
+    const fruit = ['#d9482f', '#e0a12f', '#8fbf3f', '#c33a5a'];
+    for (let i = 0; i < 12; i++) {
+      ctx.fillStyle = fruit[i % fruit.length];
+      ctx.beginPath(); ctx.arc(12 + (i % 6) * 12, 388 - Math.floor(i / 6) * 9, 4.6, 0, TAU); ctx.fill();
+    }
+    ctx.fillStyle = '#241626';
+    ctx.fillRect(296, 396, 58, 42);
+    ctx.fillStyle = '#3a2436';
+    ctx.fillRect(292, 388, 66, 9);
+    ctx.fillStyle = 'rgba(255,206,130,0.9)';
+    ctx.beginPath(); ctx.arc(325, 384, 3.2, 0, TAU); ctx.fill();
+
+    // lanterns on the wall behind, each with its own small glow
+    for (const [lx, ly] of [[44, 336], [140, 344], [262, 340], [330, 348]]) {
+      const g2 = ctx.createRadialGradient(lx, ly, 1, lx, ly, 18);
+      g2.addColorStop(0, 'rgba(255,190,120,0.55)');
+      g2.addColorStop(1, 'rgba(255,170,90,0)');
+      ctx.fillStyle = g2; ctx.beginPath(); ctx.arc(lx, ly, 18, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#ffcf8a'; ctx.fillRect(lx - 3, ly - 6, 6, 10);
+    }
+  }
+
   function paintBackdrop(ctx) {
     const sky = ctx.createLinearGradient(0, 0, 0, 430);
     sky.addColorStop(0, '#1d1330');
@@ -2737,6 +2806,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.trail = [];
     this.bd = document.createElement('canvas');
     this.bd.width = W * 2; this.bd.height = H * 2;
+    this.bdNight = document.createElement('canvas');
+    this.bdNight.width = W * 2; this.bdNight.height = H * 2;
     this.repaintBackdrop();
     this.resize();
   }
@@ -2752,6 +2823,15 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     b.scale(2, 2);
     paintBackdrop(b);
     b.restore();
+    // the night market is the same street with the market painted over it, baked once
+    const nb = this.bdNight.getContext('2d');
+    nb.setTransform(1, 0, 0, 1, 0, 0);
+    nb.clearRect(0, 0, this.bdNight.width, this.bdNight.height);
+    nb.save();
+    nb.scale(2, 2);
+    paintBackdrop(nb);
+    paintMarket(nb);
+    nb.restore();
     this.backdropPaints = (this.backdropPaints || 0) + 1;
     if (FM.tag) FM.tag('backdrop-painted', { n: this.backdropPaints });
   };
@@ -3659,7 +3739,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     if (sh > 0.3) ctx.translate((shakeNoise(g.time) - 0.5) * sh, (shakeNoise(g.time + 0.37) - 0.5) * sh);
     const wz = this.worldZoom || 1;
     if (wz !== 1) { ctx.translate(W / 2, H * 0.74); ctx.scale(wz, wz); ctx.translate(-W / 2, -H * 0.74); }
-    ctx.drawImage(this.bd, 0, 0, W, H);
+    // waves 4 and up are fought in the night market: the campaign has a second place
+    this.lastBackdrop = g.wave >= 4 ? 'night' : 'day';   // named so a check can ask which place drew
+    ctx.drawImage(g.wave >= 4 ? this.bdNight : this.bd, 0, 0, W, H);
     if (g.state !== 'title') this.drawWorld(g);
     ctx.restore();
     // the hint points at the joystick, which is a SCREEN control: drawn in screen space, after the
@@ -3760,7 +3842,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r92 · 16:36';
+  const BUILD = 'r93 · 16:44';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
