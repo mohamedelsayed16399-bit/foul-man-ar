@@ -92,8 +92,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   };
 
   const ENEMY = {
-    thug:   { hp: 40,  dmg: 7,  spd: 60,  spz: 0.44, range: 46, wind: 0.40, act: 0.10, rec: 0.52, h: 126,  sc: 100,  kbr: 1.0,  mass: 1.0, throwWind: 0.60, throwDmg: 7, throwCd: 1.5 },
-    saes:   { hp: 54,  dmg: 10,  spd: 92,  spz: 0.55, range: 44, wind: 0.46, act: 0.10, rec: 0.46, h: 128,  sc: 180,  kbr: 0.9,  mass: 1.0, lunge: true, throwWind: 0.60, throwDmg: 8, throwCd: 1.4 },
+    thug:   { hp: 40,  dmg: 7,  spd: 60,  spz: 0.44, range: 46, wind: 0.40, act: 0.10, rec: 0.52, h: 126,  sc: 100,  kbr: 1.0,  mass: 1.0, throwWind: 0.60, throwDmg: 7, throwCd: 2.2 },
+    saes:   { hp: 54,  dmg: 10,  spd: 92,  spz: 0.55, range: 44, wind: 0.46, act: 0.10, rec: 0.46, h: 128,  sc: 180,  kbr: 0.9,  mass: 1.0, lunge: true, throwWind: 0.60, throwDmg: 8, throwCd: 2.0 },
     brute:  { hp: 110, dmg: 11, spd: 44,  spz: 0.30, range: 52, wind: 0.74, act: 0.12, rec: 0.70, h: 148, sc: 220,  kbr: 0.42, mass: 2.2 },
     thrower:{ hp: 34,  dmg: 6,  spd: 54,  spz: 0.40, range: 230, wind: 0.52, act: 0.06, rec: 0.95, h: 124,  sc: 150,  kbr: 1.1,  mass: 0.9, ranged: true },
     dog:    { hp: 30,  dmg: 5,  spd: 132, spz: 0.74, range: 36, wind: 0.30, act: 0.09, rec: 0.62, h: 66,  sc: 120,  kbr: 1.3,  mass: 0.55, low: true },
@@ -385,7 +385,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       hp: PSTAT.hp, maxHp: PSTAT.hp,
       state: 'idle', t: 0, animT: 0, walkPhase: 0,
       atk: null, chain: 0, bufPunch: 0, bufHeavy: 0,
-      blockHold: false, blockT: 0, parry: 0, guardDelay: 0,
+      blockHold: false, blockT: 0, parry: 0, guardDelay: 0, hurtLen: 0.3,
       energy: 40, maxEnergy: 100, chargeReady: false, chargeFlash: 0,
       iframes: 0, flash: 0, hurtT: 0,
       dmgMul: 1, spdMul: 1, energyMul: 1, parryBonus: 0, chainBonus: 0,
@@ -395,6 +395,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
   // the wave ramp lives here and is exported: a check that keeps its own copy of these numbers
   // goes green on a build nobody ships
+  const ROCK_HURT = 0.55;   // how long a thrown rock folds the player up
   const WAVE_RAMP = { 4: 1.15, 5: 1.75, 6: 1.90 };
   FM.WAVE_RAMP = WAVE_RAMP;
 
@@ -697,6 +698,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.combo = 0;
     p.flash = 0.2;
     p.iframes = PSTAT.iframes;
+    // a rock does not just cost health, it costs the next exchange: the hit that comes while he
+    // is still folded up lands on a player who cannot guard, punch or walk out of it
+    p.hurtLen = opts.proj ? ROCK_HURT : 0.3;
     p.state = 'hurt'; p.t = 0; p.atk = null;
     p.kbx = sign(p.x - fromX) * 130;
     this.hurtDir = sign(p.x - fromX) || 1;
@@ -895,7 +899,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
 
     if (p.state === 'hurt') {
       p.t += dt;
-      if (p.t > 0.3) { p.state = 'idle'; p.t = 0; }
+      if (p.t > (p.hurtLen || 0.3)) { p.state = 'idle'; p.t = 0; p.hurtLen = 0.3; }
       return;
     }
     if (p.state === 'dodge') {
@@ -1212,7 +1216,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       if (hit && !p.dead) {
         pr.live = false;
         if (p.iframes > 0) continue;
-        this.hitPlayer(pr.dmg, pr.x - pr.face * 30, {});
+        this.hitPlayer(pr.dmg, pr.x - pr.face * 30, { proj: true });
       }
     }
     this.projectiles = this.projectiles.filter(pr => pr.live);
@@ -3580,7 +3584,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r75 · 14:23';
+  const BUILD = 'r76 · 14:26';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
