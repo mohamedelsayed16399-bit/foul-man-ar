@@ -3584,7 +3584,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r79 · 14:39';
+  const BUILD = 'r80 · 14:42';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
@@ -3842,7 +3842,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   (function footer() {
     const d = document.createElement('div');
     d.textContent = BUILD;
-    d.style.cssText = 'position:fixed;bottom:8px;left:50%;transform:translateX(-50%);' +
+    // bottom-left, not centred: the canvas draws its own footer line across the middle of the
+    // last row, and a centred stamp collided with it as soon as the canvas was scaled down
+    d.style.cssText = 'position:fixed;bottom:6px;left:6px;' +
       'font:700 12px/1 Cairo,system-ui,sans-serif;color:rgba(255,226,190,0.78);' +
       'letter-spacing:0.04em;pointer-events:none;z-index:5;direction:ltr';
     document.body.appendChild(d);
