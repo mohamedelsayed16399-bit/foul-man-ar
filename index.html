@@ -2593,12 +2593,65 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   // far half pushed back. Called for the day bake and the night bake both - the market is the street
   // the player sees most of the run, and a treated day street next to a flat night one reads as two
   // different games.
+  // a window is a hole in a wall: the reveal above it is in shade, the frame stands proud of the
+  // face, and the sill throws a shadow down the brick under it
+  function window1(ctx, x, y, w, h, glass, lit) {
+    // the reveal: dark on the side the light comes from, lit on the opposite edge
+    ctx.fillStyle = 'rgba(0,0,0,0.34)';
+    ctx.fillRect(x - 2.5, y - 2.5, w + 5, 3.2);
+    ctx.fillStyle = 'rgba(255,236,206,0.16)';
+    ctx.fillRect(x - 2.5, y + h + 0.7, w + 5, 1.8);
+    // the glass, sunk behind the frame
+    ctx.fillStyle = glass;
+    rr(ctx, x, y, w, h, 2.5); ctx.fill();
+    const gg = ctx.createLinearGradient(x, y, x + w * 0.7, y + h);
+    gg.addColorStop(0, lit ? 'rgba(255,214,150,0.55)' : 'rgba(120,140,190,0.20)');
+    gg.addColorStop(1, 'rgba(0,0,0,0.35)');
+    ctx.fillStyle = gg;
+    rr(ctx, x, y, w, h, 2.5); ctx.fill();
+    // the frame's inner shadow, deepest at the top-left where the reveal covers it
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fillRect(x, y, w, 2.2);
+    ctx.fillRect(x, y, 2.0, h);
+    ctx.strokeStyle = lit ? '#f6d79a' : '#120c12'; ctx.lineWidth = 1.8;
+    rr(ctx, x, y, w, h, 2.5); ctx.stroke();
+    // the sill: proud of the wall, catching the light on top, throwing a shadow underneath
+    ctx.fillStyle = lit ? '#8a6a4a' : '#5a4048';
+    rr(ctx, x - 3.5, y + h + 1.5, w + 7, 3.6, 1.4); ctx.fill();
+    ctx.fillStyle = 'rgba(255,240,210,0.30)';
+    ctx.fillRect(x - 3.5, y + h + 1.5, w + 7, 1.1);
+    ctx.fillStyle = 'rgba(0,0,0,0.40)';
+    ctx.fillRect(x - 3.5, y + h + 5.1, w + 7, 2.6);
+  }
+
   // one wall, textured before anything is painted on it: a window frame is not made of brick
   function wallTex(ctx, x, y, w, h, brickAlpha) {
     ctx.save();
     ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
     fillTex(ctx, texBrick(), x, y, w, h, brickAlpha, 'soft-light');
     fillTex(ctx, texPlaster(), x, y, w, h, 0.16, 'soft-light');
+    // a wall is not a pattern: a patch where the render fell off, a course of newer brick, and
+    // water that has been running down it from the gutter for years
+    const seed = Math.round(x + y * 3);
+    for (let i = 0; i < 3; i++) {
+      const px = x + hash01(seed + i, 7) * (w - 40), py = y + hash01(seed + i, 8) * (h - 30);
+      const pw = 18 + hash01(seed + i, 9) * 34, ph = 12 + hash01(seed + i, 10) * 26;
+      ctx.fillStyle = 'rgba(196,168,146,' + (0.10 + hash01(seed + i, 11) * 0.12) + ')';
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(px + pw, py + 3);
+      ctx.lineTo(px + pw - 4, py + ph);
+      ctx.lineTo(px + 3, py + ph - 2);
+      ctx.closePath(); ctx.fill();
+    }
+    for (let i = 0; i < 2; i++) {
+      const sx = x + 10 + hash01(seed + i, 21) * (w - 20);
+      const wg = ctx.createLinearGradient(0, y, 0, y + h * 0.8);
+      wg.addColorStop(0, 'rgba(20,12,16,0.34)');
+      wg.addColorStop(1, 'rgba(20,12,16,0)');
+      ctx.fillStyle = wg;
+      ctx.fillRect(sx, y, 5 + hash01(seed + i, 22) * 7, h * 0.8);
+    }
     ctx.restore();
   }
 
@@ -2609,6 +2662,28 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       const y0 = top + (bot - top) * (i / BANDS), y1 = top + (bot - top) * ((i + 1) / BANDS);
       fillTex(ctx, texAsphalt(), 0, y0, W, y1 - y0 + 1, 0.07 + 0.30 * Math.pow(i / (BANDS - 1), 1.4), 'overlay');
     }
+
+    // use marks: a road that has carried carts and cars, not a clean slab
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 404, W, H - 404); ctx.clip();
+    ctx.strokeStyle = 'rgba(12,8,10,0.30)'; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(-20, 470); ctx.bezierCurveTo(120, 460, 240, 486, 380, 468); ctx.stroke();
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(-20, 512); ctx.bezierCurveTo(140, 498, 250, 526, 380, 506); ctx.stroke();
+    for (let i = 0; i < 7; i++) {
+      const sx = hash01(i, 31) * W, sy = 430 + hash01(i, 32) * (H - 440);
+      const r = 14 + hash01(i, 33) * 34;
+      const sg = ctx.createRadialGradient(sx, sy, 1, sx, sy, r);
+      sg.addColorStop(0, 'rgba(10,6,8,' + (0.10 + hash01(i, 34) * 0.16) + ')');
+      sg.addColorStop(1, 'rgba(10,6,8,0)');
+      ctx.fillStyle = sg;
+      ctx.beginPath(); ctx.ellipse(sx, sy, r, r * 0.42, 0, 0, TAU); ctx.fill();
+    }
+    const dust = ctx.createLinearGradient(0, 404, 0, 448);
+    dust.addColorStop(0, 'rgba(214,186,150,0.22)');
+    dust.addColorStop(1, 'rgba(214,186,150,0)');
+    ctx.fillStyle = dust; ctx.fillRect(0, 404, W, 44);
+    ctx.restore();
 
     // the light itself: bright at the top-left corner, and the bottom-right of the street in shade
     const lg = ctx.createLinearGradient(0, 0, W * 0.9, H * 0.85);
@@ -2738,9 +2813,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     for (let row = 0; row < 3; row++) {
       for (let col = 0; col < 3; col++) {
         const x = 4 + col * 42, y = 138 + row * 62;
-        ctx.fillStyle = (row === 1 && col === 2) ? '#ffcf7a' : '#2b1a28';
-        rr(ctx, x, y, 26, 32, 3); ctx.fill();
-        ctx.strokeStyle = '#1d1220'; ctx.lineWidth = 2; ctx.stroke();
+        window1(ctx, x, y, 26, 32, (row === 1 && col === 2) ? '#ffcf7a' : '#2b1a28', row === 1 && col === 2);
         if (row === 1 && col === 2) {
           ctx.fillStyle = 'rgba(255,207,122,0.18)';
           ctx.beginPath(); ctx.moveTo(x, y + 32); ctx.lineTo(x + 26, y + 32); ctx.lineTo(x + 40, y + 92); ctx.lineTo(x - 14, y + 92); ctx.closePath(); ctx.fill();
@@ -2774,12 +2847,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     for (let row = 0; row < 3; row++) {
       for (let col = 0; col < 2; col++) {
         const x = 246 + col * 56, y = 116 + row * 58;
-        ctx.fillStyle = (row === 2 && col === 0) ? '#e8b463' : '#241622';
-        rr(ctx, x, y, 30, 34, 3); ctx.fill();
-        ctx.strokeStyle = '#170f18'; ctx.lineWidth = 2.5; ctx.stroke();
-        ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x - 3, y + 34, 36, 4);
-        ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.moveTo(x + 15, y); ctx.lineTo(x + 15, y + 34); ctx.stroke();
+        window1(ctx, x, y, 30, 34, (row === 2 && col === 0) ? '#e8b463' : '#241622', row === 2 && col === 0);
       }
     }
     ctx.fillStyle = '#75161f';
@@ -4108,7 +4176,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r98 · 17:17';
+  const BUILD = 'r99 · 17:22';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
