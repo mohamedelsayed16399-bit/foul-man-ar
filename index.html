@@ -499,9 +499,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
 
     this.hitstop = Math.max(this.hitstop, opts.hs || 0.05);
     const cy = feetY(e.z) - (e.def.h || 126) * 0.52;
-    this.rings.push({ x: e.x - p.face * 6, y: cy, r0: 5, r1: opts.knockdown ? 46 : 30, life: 0.24, max: 0.24, w: opts.knockdown ? 4 : 2.6 });
+    this.rings.push({ x: e.x + p.face * 9, y: cy, r0: 5, r1: opts.knockdown ? 46 : 30, life: 0.24, max: 0.24, w: opts.knockdown ? 4 : 2.6 });
     for (let i = 0; i < (opts.knockdown ? 7 : 4); i++) {
-      this.sparks.push({ x: e.x - p.face * 4, y: cy, a: (this.rng() - 0.5) * 2.2 + (p.face > 0 ? 0 : Math.PI), life: 0.16, max: 0.16, len: 9 + this.rng() * 11, w: 2.0 });
+      this.sparks.push({ x: e.x + p.face * 8, y: cy, a: (this.rng() - 0.5) * 2.2 + (p.face > 0 ? 0 : Math.PI), life: 0.16, max: 0.16, len: 9 + this.rng() * 11, w: 1.8 });
     }
     if (opts.knockdown) this.slowmo = Math.max(this.slowmo, 0.16);
     this.shake = Math.max(this.shake, opts.knockdown ? 7 : 3.4);
@@ -514,6 +514,14 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     if (e.hp <= 0) this.killEnemy(e);
     Sfx.hit(opts.knockdown ? 1 : 0.6, opts.knockdown ? 'finish' : ((opts.hs || 0) >= 0.075 ? 'heavy' : 'light'));
     return dmg;
+  };
+
+  // the hit flash is authored in wall-clock milliseconds: 160ms is 160ms,
+  // whatever the hitstop or the slow-motion is doing to the world clock
+  Engine.prototype.tickFlash = function (dt) {
+    for (const e of this.enemies) if (e.flash > 0) { e.flash -= dt; if (e.flash < 0) e.flash = 0; }
+    const p = this.player;
+    if (p && p.flash > 0) { p.flash -= dt; if (p.flash < 0) p.flash = 0; }
   };
 
   Engine.prototype.killEnemy = function (e) {
@@ -653,7 +661,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   Engine.prototype.updatePlayer = function (dt) {
     const p = this.player;
     p.animT += dt;
-    if (p.flash > 0) p.flash -= dt;
     if (p.iframes > 0) p.iframes -= dt;
     if (p.kbx) { p.x += p.kbx * dt; p.kbx *= 0.86; if (Math.abs(p.kbx) < 2) p.kbx = 0; }
     if (p.dead) { p.t += dt; return; }
@@ -797,7 +804,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     for (const e of this.enemies) if (!e.dead && (e.state === 'wind' || e.state === 'act')) activeAttackers++;
     for (const e of this.enemies) {
       e.animT += dt;
-      if (e.flash > 0) e.flash -= dt;
       if (e.dead) { e.dying += dt; continue; }
       if (e.specialCd > 0) e.specialCd -= dt;
       if (e.stun > 0) { e.stun -= dt; if (e.stun <= 0 && e.state === 'stun') { e.state = 'chase'; e.t = 0; } }
@@ -1027,7 +1033,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       if (this.state === 'upgrade' && this.bot) this.chooseUpgrade(0);
       return;
     }
-    if (this.hitstop > 0) { this.hitstop -= dt; this.updateParticles(dt * 0.25); return; }
+    if (this.hitstop > 0) {
+      this.hitstop -= dt;
+      this.updateParticles(dt * 0.25);
+      this.tickFlash(dt);          // wall-clock: a frozen or slowed world never stretches the flash
+      return;
+    }
 
     const scale = (this.slowmo > 0 ? 0.4 : 1) * (this.debugScale || 1);
     if (this.slowmo > 0) this.slowmo -= dt;
@@ -1037,6 +1048,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     if (this.shake > 0) this.shake *= 0.88;
     if (this.punch > 0) this.punch = Math.max(0, this.punch - dt * 0.42);
     if (this.flashScreen > 0) this.flashScreen -= dt * 2.4;
+    this.tickFlash(dt);
     if (this.hurtT > 0) this.hurtT -= dt;
     if (this.attackGap > 0) this.attackGap -= d;
     this.tickBanner(dt);
@@ -1341,21 +1353,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   function drawFist(ctx, x, y, ang, col, dark) {
     ctx.save();
     ctx.translate(x, y); ctx.rotate(ang * 0.35);
-    ctx.fillStyle = col; rr(ctx, -3.8, -3.6, 8.0, 7.2, 3.4); ctx.fill();
-    ctx.strokeStyle = dark || '#241a16'; ctx.lineWidth = 2.4; ctx.stroke();
+    ctx.fillStyle = col; rr(ctx, -4.2, -3.9, 8.8, 7.8, 3.7); ctx.fill();
+    ctx.strokeStyle = dark || '#241a16'; ctx.lineWidth = 2.0; ctx.stroke();
     // underside shade: keeps the fist the same value as the face instead of a flat tan blob
-    ctx.save();
-    rr(ctx, -3.8, -3.6, 8.0, 7.2, 3.4); ctx.clip();
-    ctx.fillStyle = 'rgba(60,26,14,0.30)';
-    ctx.fillRect(-4, 1.0, 9, 6);
-    ctx.fillStyle = 'rgba(255,235,215,0.22)';
-    ctx.fillRect(-4, -4, 9, 2.4);
-    ctx.restore();
-    // knuckle line: reads as a hand even at phone size and even mid-flash
-    ctx.strokeStyle = 'rgba(40,20,16,0.62)'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(-2.4, -1.0); ctx.lineTo(2.8, -1.0); ctx.stroke();
-    ctx.strokeStyle = 'rgba(40,20,16,0.34)'; ctx.lineWidth = 1.1;
-    ctx.beginPath(); ctx.moveTo(-2.0, 0.7); ctx.lineTo(2.2, 0.7); ctx.stroke();
+    // one knuckle crease along the top edge of the fist: never a band across it
+    ctx.strokeStyle = 'rgba(38,18,12,0.55)'; ctx.lineWidth = 1.2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-1.9, -2.1); ctx.lineTo(2.3, -2.1); ctx.stroke();
     ctx.restore();
   }
 
@@ -1889,7 +1892,14 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.fillStyle = pool2; ctx.fillRect(0, 340, 220, 240);
 
     ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 2;
+    // manhole cover: filled iron with a rim, not an empty outline on the road
+    ctx.fillStyle = '#241b1e';
+    ctx.beginPath(); ctx.ellipse(96, 520, 22, 9, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 2.4;
     ctx.beginPath(); ctx.ellipse(96, 520, 22, 9, 0, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = 'rgba(120,96,80,0.45)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.ellipse(96, 520, 18, 7, 0, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(80, 520); ctx.lineTo(112, 520); ctx.stroke();
     // hairline road crack: jagged and tapering, so it never reads as an empty frame
     ctx.strokeStyle = 'rgba(0,0,0,0.26)'; ctx.lineWidth = 1.2; ctx.lineCap = 'round';
     ctx.beginPath();
@@ -2235,7 +2245,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       ctx.strokeStyle = '#ffcf6b';
       ctx.lineWidth = sp.w * k;
       ctx.beginPath();
-      ctx.moveTo(sp.x + Math.cos(sp.a) * 5, sp.y + Math.sin(sp.a) * 5);
+      ctx.moveTo(sp.x + Math.cos(sp.a) * 8, sp.y + Math.sin(sp.a) * 8);
       ctx.lineTo(sp.x + Math.cos(sp.a) * sp.len * (1.2 - k * 0.4), sp.y + Math.sin(sp.a) * sp.len * (1.2 - k * 0.4));
       ctx.stroke();
     }
