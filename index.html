@@ -3110,6 +3110,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     // words at any score, so the tail of 'أعلى' sat outside the plate, on top of the shop sign
     // behind it, and read as a different word. the plate is opaque for the same reason: the street
     // behind it is busy, and a gold border under a letter is a letter.
+    // a first run has no record: 'أعلى رقم 0 · أبعد موجة 0' is two zeros on the screen the player
+    // meets first, saying nothing. the badge appears when there is something to report
+    const hasRecord = (g.best || 0) > 0 || (g.bestWave || 0) > 0;
+    this.badge = null;
+    if (hasRecord) {
     const badgeText = 'أعلى رقم  ' + (g.best || 0) + '   ·   أبعد موجة  ' + (g.bestWave || 0);
     let badgeSize = 12, badgeTextW = 0;
     for (const sz of [12, 11, 10]) {
@@ -3126,6 +3131,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     rr(ctx, 180 - plateW / 2, 190, plateW, 26, 13); ctx.fill();
     ctx.strokeStyle = 'rgba(242,193,78,0.5)'; ctx.lineWidth = 1.4; ctx.stroke();
     txt(ctx, badgeText, 180, 203, { size: badgeSize, weight: 700, color: '#ffd9a8' });
+    }
 
     // ---- poster: hero vs the neighbourhood ----
     const mk = (type, x, z, face, state, extra) => Object.assign({
@@ -3408,7 +3414,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r60 · 13:10';
+  const BUILD = 'r61 · 13:14';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
