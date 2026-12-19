@@ -384,7 +384,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       hp: PSTAT.hp, maxHp: PSTAT.hp,
       state: 'idle', t: 0, animT: 0, walkPhase: 0,
       atk: null, chain: 0, bufPunch: 0, bufHeavy: 0,
-      blockHold: false, blockT: 0, parry: 0,
+      blockHold: false, blockT: 0, parry: 0, guardDelay: 0,
       energy: 40, maxEnergy: 100, chargeReady: false, chargeFlash: 0,
       iframes: 0, flash: 0, hurtT: 0,
       dmgMul: 1, spdMul: 1, energyMul: 1, parryBonus: 0, chainBonus: 0,
@@ -394,7 +394,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
   // the wave ramp lives here and is exported: a check that keeps its own copy of these numbers
   // goes green on a build nobody ships
-  const WAVE_RAMP = { 4: 1.15, 5: 1.50, 6: 1.90 };
+  const WAVE_RAMP = { 4: 1.15, 5: 1.75, 6: 1.90 };
   FM.WAVE_RAMP = WAVE_RAMP;
 
   function makeEnemy(type, wave, rng) {
@@ -656,7 +656,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     if (p.dead || p.iframes > 0) return;
     const facingAttacker = (fromX - p.x) * p.face > 0;
 
-    if (p.state === 'block' && facingAttacker) {
+    if (p.state === 'block' && facingAttacker && p.guardDelay <= 0) {
       if (p.blockT < PSTAT.parryWindow + p.parryBonus) {
         // perfect parry
         p.energy = Math.min(p.maxEnergy, p.energy + 22);
@@ -901,10 +901,14 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       return;
     }
 
-    // block
-    const wantBlock = inp.block && (p.state === 'idle' || p.state === 'walk' || p.state === 'block');
+    // block. you may take back a punch that has not landed yet - and only that one: once the
+    // blow is out the commitment stands. the guard also costs CANCEL_COST to come up after a
+    // cancel, so a player cannot punch and guard on the same frame and never be hit
+    const cancelling = (p.state === 'attack' || p.state === 'heavy') && p.atk && p.t < p.atk.spec.wind;
+    const wantBlock = inp.block && (p.state === 'idle' || p.state === 'walk' || p.state === 'block' || cancelling);
+    if (p.guardDelay > 0) p.guardDelay = Math.max(0, p.guardDelay - dt);
     if (wantBlock) {
-      if (p.state !== 'block') { p.state = 'block'; p.blockT = 0; }
+      if (p.state !== 'block') { p.state = 'block'; p.blockT = 0; p.guardDelay = cancelling ? 0.12 : 0; }
       p.blockT += dt;
       // guard snaps toward whoever is swinging, so a phone player never eats a
       // hit because the thumb was pointing the wrong way
@@ -1410,7 +1414,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     if (!mid && danger && danger.isEnemy && danger.wind >= 0.7 && (danger.wind - danger.t) < 0.34) {
       if (this.tryDodge(sign(p.x - danger.x) || 1, 0)) return;
     }
-    if (danger && (p.state === 'idle' || p.state === 'walk' || p.state === 'block')) {
+    if (danger) {
       if (danger.isEnemy) p.face = sign(danger.x - p.x) || p.face;
       inp.block = true;
       return;
@@ -3554,7 +3558,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r72 · 14:09';
+  const BUILD = 'r73 · 14:16';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
