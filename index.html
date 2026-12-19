@@ -2089,20 +2089,43 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
      of steel held across his chest - because the whole fight with him is "hit it and nothing
      happens, so do something else". When the heavy knocks it aside it hangs down and away, which
      is the player's one-beat window. */
-  /* the shouma: a length of cane in the player's front hand while the pickup lasts. It is drawn
-     over the fist, angled forward, so a glance at the player tells you whether he is still armed. */
+  /* the shouma: a length of cane in the player's front hand while the pickup lasts.
+
+     It is drawn the way everything else in this street is drawn - a heavy dark outline, a wood that
+     is warmer and darker than the crates so it never merges with them, and a pale band at the
+     striking end so the stick has a readable tip. And it is held OUT, ahead of his body with the
+     tip where the blow lands: the whole point of the weapon is that it reaches further than his
+     arm, so a stick lying across his chest would be a drawing that argues against the mechanic. */
   function drawShouma(ctx, f, t) {
     const s = depthScale(f.z);
-    const sw = f.state === 'punch' ? Math.sin(clamp((f.t || 0) / 0.16, 0, 1) * Math.PI) * 0.7 : 0;
+    const sw = f.state === 'punch' ? Math.sin(clamp((f.t || 0) / 0.16, 0, 1) * Math.PI) : 0;
+    const hx = f.x + f.face * 10 * s;
+    const hy = feetY(f.z) - (f.def && f.def.h ? f.def.h : 130) * 0.44 * s;
+    const len = 54 * s;
+    const up = (24 + sw * 12) * s;
+    const tipX = hx + f.face * len, tipY = hy - up;
     ctx.save();
-    ctx.translate(f.x + f.face * 13 * s, feetY(f.z) - (f.def && f.def.h ? f.def.h : 130) * 0.46 * s);
-    ctx.scale(s, s);
-    ctx.rotate(f.face * (0.30 - sw));
-    // it runs up out of his fist, so it reads as a cane he is holding and not a plank in his pocket
-    ctx.fillStyle = '#c99a55'; rr(ctx, -2.4, -46, 5.4, 50, 2.6); ctx.fill();
-    ctx.strokeStyle = '#5e3f1f'; ctx.lineWidth = 1.6; ctx.stroke();
-    ctx.fillStyle = '#8a5f2c'; rr(ctx, -2.9, -50, 6.4, 8, 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(40,22,12,0.7)'; ctx.lineWidth = 1.3; ctx.stroke();
+    ctx.lineCap = 'round';
+    // the outline every other object in the frame has, at the character's own weight
+    ctx.strokeStyle = '#3a2214'; ctx.lineWidth = 9.6 * s;
+    ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(tipX, tipY); ctx.stroke();
+    // the cane itself: dark at the grip, warmer toward the end
+    const g = ctx.createLinearGradient(hx, hy, tipX, tipY);
+    g.addColorStop(0, '#5f3714');
+    g.addColorStop(0.55, '#8a5524');
+    g.addColorStop(1, '#a9702f');
+    ctx.strokeStyle = g; ctx.lineWidth = 6.2 * s; ctx.stroke();
+    // a pale band at the striking end, so the tip is a thing you can see
+    const bx = hx + f.face * len * 0.74, by = hy - up * 0.74;
+    ctx.strokeStyle = 'rgba(255,232,180,0.9)'; ctx.lineWidth = 4.6 * s;
+    ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(tipX, tipY); ctx.stroke();
+    ctx.strokeStyle = '#3a2214'; ctx.lineWidth = 1.6 * s;
+    ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(tipX, tipY); ctx.stroke();
+    // the hand that grips it
+    ctx.fillStyle = '#8a5a3c';
+    ctx.beginPath(); ctx.arc(hx, hy, 4.2 * s, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#3a2214'; ctx.lineWidth = 2 * s; ctx.stroke();
+    ctx.lineCap = 'butt';
     ctx.restore();
   }
 
@@ -4466,7 +4489,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r108 · 19:31';
+  const BUILD = 'r109 · 19:34';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
