@@ -3648,7 +3648,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r82 · 14:58';
+  const BUILD = 'r83 · 15:00';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
@@ -3690,6 +3690,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
 
   function startRun() {
     FM.Sfx.init();
+    FM.Sfx.startMusic();      // the street keeps a beat under the fight, until the switch says no
     g.start();
     g.hintDodge = !dodged();
     g.best = Math.max(g.best, readBest());
