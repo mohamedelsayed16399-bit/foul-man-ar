@@ -591,6 +591,16 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   Engine.prototype.pressStart = function () {
     const p = this.player;
     if (p.dead) return;
+    // turn to the nearest enemy in reach so a punch never sails off in the wrong direction
+    let best = null, bd = 1e9;
+    for (const e of this.enemies) {
+      if (e.dead) continue;
+      const dx = e.x - p.x, dz = (e.z - p.z) * 220;
+      if (Math.abs(dz) > 46) continue;
+      const d = Math.abs(dx);
+      if (d < bd && d < 92) { bd = d; best = e; }
+    }
+    if (best) p.face = best.x >= p.x ? 1 : -1;
     if (p.state === 'idle' || p.state === 'walk' || (p.state === 'attack' && p.chain >= 1 && p.atk && p.atk.phase === 'rec' && p.atk.t > p.atk.spec.rec * 0.4)) {
       const maxChain = COMBO.length + p.chainBonus;
       if (p.state === 'attack' && p.chain < maxChain) { p.queued = true; return; }
