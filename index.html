@@ -3185,7 +3185,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       const pw = 90 + tier * 16, ph = 24 + tier * 5;
       const cx = 8 + pw / 2;            // anchored to the left edge so a wide pill never runs off screen
       ctx.save();
-      ctx.globalAlpha = 0.45 + k * 0.55;
+      // the pill used to fade to 45% as the window closed, which put its own number under 3:1 at the
+      // exact moment the player looks to see whether the chain is still alive. It fades to 80% now
+      // and the shrink carries the "this is leaving" instead of the transparency.
+      ctx.globalAlpha = 0.80 + k * 0.20;
       const pop = 1 + Math.max(0, (g.comboTimer - 1.6)) * (1.6 + tier * 0.5);
       ctx.translate(cx, 126);
       ctx.scale(pop, pop);
@@ -3345,7 +3348,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.fillStyle = 'rgba(255,255,255,0.18)';
     rr(ctx, -104, -38, 208, 26, 12); ctx.fill();
     txt(ctx, 'فول مان', 0, -8, { size: 46, weight: 900, color: '#fff8e7', outline: '#5a1410', ow: 6 });
-    txt(ctx, 'خناقات شوارع مصرية', 0, 27, { size: 12, weight: 900, color: '#3a1208' });
+    txt(ctx, 'خناقات شوارع مصرية', 0, 27, { size: 12, weight: 900, color: '#1c0703' });
     ctx.restore();
 
     // ---- best score badge ----
@@ -3613,7 +3616,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     if (g.state === 'play' || g.state === 'dying') this.drawPauseButton(g);
     if (g.state === 'paused') this.drawPaused(g);
     if (g.state === 'play') this.drawLastOne(g, dt);
-    this.drawBanner(g);
+    // the wave banner belongs to a fight. On the death and victory panels it was still up, and its
+    // pill ran through the panel's own line: two texts in one space, neither of them readable
+    if (g.state === 'play' || g.state === 'paused' || g.state === 'dying' || g.state === 'title') this.drawBanner(g);
     if (g.state === 'dying') {
       const k = clamp(1 - g.dyingT / 1.15, 0, 1);
       ctx.save();
@@ -3672,7 +3677,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r85 · 15:18';
+  const BUILD = 'r86 · 15:32';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
