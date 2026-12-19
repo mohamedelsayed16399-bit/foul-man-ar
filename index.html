@@ -758,6 +758,24 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.pickups.push({ x: clamp(x, ARENA_L + 10, ARENA_R - 10), z, kind, t: 0, life: 16 });
   };
 
+  // the blow comes back: a perfect parry damages the attacker it just stopped. Deliberately not
+  // routed through hitEnemy - a parry is not a combo hit, and it must not feed the chain or the
+  // energy economy, or guarding becomes the best way to build a finisher.
+  Engine.prototype.parryCounter = function (src, dmg) {
+    if (!src || src.dead) return 0;
+    const d = Math.max(6, Math.round(dmg * 2.5));
+    src.hp -= d;
+    src.flash = 0.16;
+    this.stats.dmgDealt += d;
+    this.score += d * 3;
+    const topY = feetY(src.z) - (src.def.h || 126);
+    this.addText(src.x, topY - 44, 'رد ' + d, '#9ef7c4', 16, src);
+    this.addParticles(src.x, topY + 34, 6, '#9ef7c4', 1.1, 1.6);
+    this.rings.push({ x: src.x, y: topY + 40, r0: 4, r1: 22, life: 0.2, max: 0.2, w: 2.2 });
+    if (src.hp <= 0) this.killEnemy(src);
+    return d;
+  };
+
   Engine.prototype.hitPlayer = function (dmg, fromX, opts) {
     const p = this.player;
     opts = opts || {};
@@ -780,6 +798,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
           const wasSlam = !!(opts.source.atk && opts.source.atk.spec && opts.source.atk.spec.slam);
           opts.source.state = 'stun'; opts.source.t = wasSlam ? -0.9 : 0;   // a parried slam is the opening
           opts.source.atk = null; opts.source.token = false;
+          // the parry throws the blow back. Without this a perfect parry only *delays* the attacker:
+          // it stuns him for a second, he gets up, and the wave is no shorter than before - so the
+          // best play against the fastest enemy was to not parry him at all. A parry has to resolve
+          // the attacker, not queue him.
+          this.parryCounter(opts.source, dmg);
         }
         p.punishT = 0.9;   // the parry is not a reward, it is a window: hit him while he is stopped
         return;
@@ -3707,7 +3730,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r88 · 15:51';
+  const BUILD = 'r90 · 15:58';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
@@ -3943,7 +3966,13 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
 
   window.addEventListener('resize', () => R.resize());
   window.addEventListener('orientationchange', () => setTimeout(() => R.resize(), 120));
-  document.addEventListener('visibilitychange', () => { last = performance.now(); acc = 0; });
+  // Leaving the game is not a decision to keep fighting. A call, a notification, a locked phone:
+  // the tab hides, or the window loses focus while staying visible, and without this the fight kept
+  // running - the player came back to a body. It stops on an explicit pause screen instead, so the
+  // way back is a tap, not a surprise.
+  const leaveGame = () => { last = performance.now(); acc = 0; g.pause(); };
+  document.addEventListener('visibilitychange', () => { last = performance.now(); acc = 0; if (document.hidden) g.pause(); });
+  window.addEventListener('blur', leaveGame);
   window.addEventListener('pagehide', () => { if (g.score > 0) persistBest(Math.max(g.best, g.score)); persistWave(g.bestWave); });
 
   /* ---------------- build fingerprint ---------------- */
