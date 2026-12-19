@@ -3210,13 +3210,16 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       ['قاضية', 'ضربة تقيلة بتوقّع الخصم - محتاجة طاقة'],
       ['صد', 'امسك زرار الصد قبل الضربة = صد مثالي']   // 'امسك الصد' says the same word twice
     ];
+    // the legend is the only thing a new player has to read before the first punch, so it gets a
+    // solid plate and a line at 13/600: 11/400 on 5% white over a red wall is decoration, and the
+    // player walks into the fight not knowing how to hit. measured in check-legend-contrast.
     let y = 560;
     for (const r of rows) {
-      ctx.fillStyle = 'rgba(255,255,255,0.055)';
+      ctx.fillStyle = '#1a0f14';
       rr(ctx, 22, y, 316, 44, 12); ctx.fill();
-      ctx.strokeStyle = 'rgba(242,193,78,0.18)'; ctx.lineWidth = 1; ctx.stroke();
-      txt(ctx, r[0], 324, y + 15, { size: 13, weight: 900, color: '#ffd166', align: 'right' });
-      txt(ctx, r[1], 324, y + 32, { size: 11, weight: 400, color: 'rgba(255,235,210,0.85)', align: 'right' });
+      ctx.strokeStyle = 'rgba(242,193,78,0.30)'; ctx.lineWidth = 1; ctx.stroke();
+      txt(ctx, r[0], 324, y + 15, { size: 13.5, weight: 900, color: '#ffd166', align: 'right' });
+      txt(ctx, r[1], 324, y + 32, { size: 13, weight: 600, color: '#f6e9d6', align: 'right' });
       y += 50;
     }
     txt(ctx, 'مجاني · من غير إعلانات · بيشتغل من غير نت', 180, 770, { size: 11, weight: 700, color: 'rgba(255,220,180,0.5)' });
@@ -3483,7 +3486,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r66 · 13:39';
+  const BUILD = 'r67 · 13:42';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
