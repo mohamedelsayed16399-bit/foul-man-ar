@@ -16,7 +16,7 @@ for f in qa/check-audit.py qa/check-blur.py qa/check-hash.py qa/check-mix.py qa/
          qa/check-perf.py qa/check-sound.py qa/check-stage.py qa/check-variant.py; do
   if python3 "$f" --control >/dev/null 2>&1; then echo "CONTROL-OK $f"; else echo "CONTROL-BROKEN $f"; fail=1; fi
 done
-for pair in "qa/check-endless.js --flat" "qa/check-general.js --nocharge" "qa/check-hero.js --nomarker" "qa/check-haptic.js --nobuzz"; do
+for pair in "qa/check-endless.js --flat" "qa/check-general.js --nocharge" "qa/check-hero.js --nomarker" "qa/check-haptic.js --nobuzz" "qa/check-shield.js --noshield"; do
   set -- $pair
   if node "$1" "$2" >/dev/null 2>&1; then echo "CONTROL-OK $pair"; else echo "CONTROL-BROKEN $pair"; fail=1; fi
 done
