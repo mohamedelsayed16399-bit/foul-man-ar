@@ -1398,6 +1398,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.beginPath(); ctx.arc(shx, shy, capR + 0.3, 0, TAU);
     ctx.fillStyle = C(pal.shirt); ctx.fill();
     drawFist(ctx, hx, hy, pose.aF[1], C(pal.skin), pal.dark);
+    if (isPlayer) {
+      f.fistW = { x: px + hx * f.face * s, y: py + (pose.bob || 0) + hy * s };
+    }
 
     /* head */
     ctx.save();
@@ -1929,6 +1932,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     this.ctx = canvas.getContext('2d');
     this.dpr = 1; this.scale = 1; this.ox = 0; this.oy = 0;
     this.t = 0;
+    this.trail = [];
     this.bd = document.createElement('canvas');
     this.bd.width = W * 2; this.bd.height = H * 2;
     const b = this.bd.getContext('2d');
@@ -2033,6 +2037,28 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
         rr(ctx, f.x - w / 2, y, w, 4.5, 2); ctx.fill();
         ctx.fillStyle = f.def.boss ? '#ff6b57' : '#ff9f5a';
         rr(ctx, f.x - w / 2, y, w * clamp(f.hp / f.maxHp, 0, 1), 4.5, 2); ctx.fill();
+      }
+    }
+
+    // punch trail: a short bright streak behind the fist on every swing
+    const pl = g.player;
+    if (pl && !pl.dead && (pl.state === 'attack' || pl.state === 'heavy') && pl.fistW) {
+      this.trail.push({ x: pl.fistW.x, y: pl.fistW.y, t: 1 });
+    }
+    if (this.trail.length) {
+      for (const p of this.trail) p.t -= 0.17;
+      this.trail = this.trail.filter(p => p.t > 0);
+      if (this.trail.length > 1) {
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (let i = 1; i < this.trail.length; i++) {
+          const a = this.trail[i - 1], b2 = this.trail[i];
+          ctx.globalAlpha = Math.max(0, b2.t) * 0.55;
+          ctx.strokeStyle = pl.state === 'heavy' ? '#ffd166' : '#fff6d0';
+          ctx.lineWidth = 2.5 + b2.t * 7;
+          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b2.x, b2.y); ctx.stroke();
+        }
+        ctx.restore();
       }
     }
 
