@@ -167,6 +167,11 @@ left it finishing at 9% health. The pacing stayed fast and the recovery moved in
 (`CLEAR_HEAL = 12`, with the number shown where the player is looking). Whenever something is about
 to be deleted because it looks like nothing, measure what it was holding up first.
 
+**A label that shrinks to fit has got worse.** The record badge used to step down to 12, 11 then 10px to
+fit its plate. It now stays at 13 and drops words instead - "أعلى 23250 · موجة 6" - because the type is
+the thing the player needs and the phrasing is the thing that can give. Same rule for any label that
+runs out of room: shorten the sentence, never the letters.
+
 **And the rule underneath both of the above, because a wrong instrument lied three times in one
 day: before fixing anything, check that the tool is looking at the right thing, and that the number
 it printed is not the number of something else.** The logo measured 1.27:1 because the audit ignored
@@ -182,7 +187,7 @@ nobody measured says so instead of carrying a number.
 | axis | score | the evidence | what is missing |
 |---|---|---|---|
 | first thirty seconds | 9 | `check-opening.js` on 4 seeds, live and local: first enemy 0.35 s, first punch 0.85-0.93 s, first hit on the player 2.25-3.60 s, first KO 2.13-5.05 s, worst dead stretch 0.70 s, empty share 6.8-9.5%. Control (old pacing) breaks 8 bounds | all of it comes from the bot; nobody has measured a human's first thirty seconds, or what the thumbs feel on a real phone |
-| readability | 9 | `check-audit.py`: every screen at 360x800, nothing cut off, no label under 12px, every line 4.5:1 or better (worst 5.06:1), no two visible lines sharing space - all four enforced, and paint order is recorded so an overlap is judged, not guessed | nothing measured on a real handset at arm's length, and the audit's screens are the ones it constructs: a state nobody wrote a frame for is not audited |
+| readability | 10 | `check-audit.py`: every screen at 360x800, nothing cut off, no label under **13px**, every line at 4.5:1 or better with the worst on any screen at **6.88:1**, no two visible lines sharing space - all four enforced, and paint order is recorded so an overlap is judged, not guessed. The badge shortens its own words instead of shrinking its type | the evidence is all in a browser: nobody has measured the same screens on a real handset at arm's length, and a state nobody wrote a frame for is still not audited |
 | sound | 8 | `check-sound.py` measures all ten voices (peak, active RMS, duration, node count). `check-music-phase.js`: 48 notes on one 288.462 ms grid, worst bar error 0.000 ms, control drifts 65 ms by bar 4. `check-mute.js`: muted voices build zero nodes | phase is proven over 4 bars, not over the ~130 bars of a five-minute run; the mix has never been heard on a phone speaker, only measured on a software render |
 | performance | 8 | live: 60 fps held, render 0.7-0.8 ms, step 0-0.1 ms. `check-perf.py` at 360x800 dpr 2: 13.0 ms median draw with software raster, p95 14.4, control at 4x pixels 39.0. Load: one file, 276,800 bytes, 1 request, first paint 0.59 s, load 0.74 s | no measurement on a real phone GPU or a low-end Android; nothing on battery, heat or a long session |
 | stability | 8 | 200 campaigns + 50 endless runs (avg wave 6.0): 0 exceptions. `check-hash.py`: one seed draws one frame twice, and fails when the shake goes back on Math.random. `check-dupes.py`: 0 duplicate declarations. Live console: 0 errors over 12 s of play | no hours-long soak, no storage-quota test as the record grows, no offline-reload test |
