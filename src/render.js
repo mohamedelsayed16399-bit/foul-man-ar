@@ -263,7 +263,14 @@
     ctx.restore();
   }
 
-  const DOWN_POSE = { lean: 0, head: 0.2, aB: [-1.35, -2.4], aF: [1.0, 0.35], lB: [-0.5, 0.1], lF: [1.05, 0.65] };
+  /* the pose of a man on the floor. The whole body has to read as one long horizontal mass at 360 px,
+     so the legs lie along the body instead of folding under it and the arms rest beside it: a fallen
+     fighter drawn with bent legs reads as a head and a pair of shoes, which is exactly the report
+     that came back from the phone-sized frame. */
+  const DOWN_POSE = { lean: 0, head: 0.14, aB: [-0.42, -0.14], aF: [0.52, 0.30], lB: [-0.16, 0.05], lF: [0.20, 0.11] };
+  // the pose before this round, kept only as the negative control for qa/check-down.js: legs folded
+  // under the body, which is the shape that read as a head next to a shoe
+  const DOWN_POSE_OLD = { lean: 0, head: 0.2, aB: [-1.35, -2.4], aF: [1.0, 0.35], lB: [-0.5, 0.1], lF: [1.05, 0.65] };
 
   // how far through the fall a fighter is: 0 = still standing (the beat where the X eyes are read)
   const DEATH_HOLD = 0.72;         // player stays upright for this share of the 0.62s dying ramp
@@ -285,7 +292,7 @@
 
   // A body that goes down at the wall used to be drawn through the frame edge. The fix is in the drawing:
   // the fighter stays where the fight put him, the sprite picks a fall direction that fits the frame.
-  const DOWN_HALF = 34, DOWN_REACH = 112, DOWN_ANGLE = 1.4;
+  const DOWN_HALF = 34, DOWN_REACH = 112, DOWN_ANGLE = 1.52;
   const downBody = (x, face, s, rot) => {
     const h = DOWN_REACH * Math.sin(rot) * s * face;
     return { lo: Math.min(x, x + h) - DOWN_HALF * s, hi: Math.max(x, x + h) + DOWN_HALF * s };
@@ -310,6 +317,82 @@
   }
   FM.downShift = downShift; FM.downDir = downDir;
   FM.DOWN_HALF = DOWN_HALF; FM.DOWN_REACH = DOWN_REACH; FM.DOWN_ANGLE = DOWN_ANGLE;
+
+  /* A body on the ground, drawn as one shape.
+     The standing figure is built from parts placed next to each other - that is right when it is
+     upright, because the parts move. Flat on the street the parts separate: a head here, a shoe
+     there, and the torso between them does not read at 360 px. So the fallen body is drawn as a
+     single silhouette - feet, legs, hips, torso and head in one path - filled in the fighter's own
+     colours and outlined once, around the whole union. The head is drawn smaller than the standing
+     head for the same reason: seen lying on the ground, a head is not the width of a torso. */
+  function drawFallen(ctx, f, pal, C, rise) {
+    const face = f.face || 1;
+    rise = clamp(rise || 0, 0, 1);
+    const HEAD_R = 8.5, TORSO_TOP = -44, HIPS = -22, FEET = 0;
+    ctx.save();
+    ctx.scale(face, 1);
+    // getting up is a pose, not a rotation of the standing body: the shape stays the same silhouette
+    // and tips up on one arm, the legs shortening under it as the weight comes off the ground
+    ctx.translate(0, -rise * 3);
+    ctx.rotate(-rise * 0.95);
+    ctx.scale(1 - rise * 0.30, 1);
+    // one silhouette: the outline goes round the union, so no seam can open between the parts
+    const path = () => {
+      ctx.beginPath();
+      ctx.moveTo(-7, FEET);
+      ctx.lineTo(-8.5, HIPS + 4);
+      ctx.lineTo(-9, TORSO_TOP + 2);
+      ctx.arc(0, TORSO_TOP - 4, HEAD_R, Math.PI * 0.86, Math.PI * 0.14, true);
+      ctx.lineTo(9, TORSO_TOP + 2);
+      ctx.lineTo(8.5, HIPS + 4);
+      ctx.lineTo(7, FEET);
+      ctx.closePath();
+    };
+    path();
+    ctx.fillStyle = pal.pants2; ctx.fill();            // the legs, under everything
+    // the torso, filled inside the same outline
+    ctx.save();
+    path(); ctx.clip();
+    ctx.fillStyle = pal.shirt;
+    ctx.fillRect(-10, TORSO_TOP, 20, HIPS - TORSO_TOP);
+    ctx.fillStyle = pal.shirt2;
+    ctx.fillRect(-10, TORSO_TOP + 6, 20, 3);
+    // shoes at the near end
+    ctx.fillStyle = pal.shoe;
+    ctx.fillRect(-9, FEET - 5, 18, 5.5);
+    // a resting arm, on the side away from the camera
+    ctx.fillStyle = pal.skin2;
+    ctx.beginPath(); ctx.ellipse(6, TORSO_TOP + 10, 4, 8, 0.12, 0, TAU); ctx.fill();
+    ctx.restore();
+    // the head: skin over the top of the union, smaller than the standing head
+    ctx.beginPath(); ctx.arc(0, TORSO_TOP - 4, HEAD_R, 0, TAU);
+    ctx.fillStyle = pal.skin; ctx.fill();
+    // hair on the far side of it
+    ctx.beginPath();
+    ctx.arc(0, TORSO_TOP - 4, HEAD_R, Math.PI * 0.95, Math.PI * 1.75);
+    ctx.lineTo(0, TORSO_TOP - 4);
+    ctx.closePath();
+    ctx.fillStyle = pal.hair; ctx.fill();
+    if (rise > 0.15) {
+      // the arm he is pushing up on, from the shoulder down to the street
+      ctx.strokeStyle = pal.skin2; ctx.lineWidth = 5.5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(4, TORSO_TOP + 6); ctx.lineTo(9, FEET - 1); ctx.stroke();
+      ctx.strokeStyle = pal.dark; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(4, TORSO_TOP + 6); ctx.lineTo(9, FEET - 1); ctx.stroke();
+    }
+    // one outline around the whole body
+    path();
+    ctx.strokeStyle = pal.dark; ctx.lineWidth = 2.2; ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, TORSO_TOP - 4, HEAD_R, 0, TAU);
+    ctx.stroke();
+    // an eye, because a face is what tells you which end is the head
+    ctx.fillStyle = '#f4efe2';
+    ctx.beginPath(); ctx.arc(4.2, TORSO_TOP - 5, 2.2, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#1a1113';
+    ctx.beginPath(); ctx.arc(4.9, TORSO_TOP - 5, 1.1, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+  FM.drawFallen = drawFallen;
 
   /* the tray: the man who fights behind a bakery tray. It has to be readable in one look - a sheet
      of steel held across his chest - because the whole fight with him is "hit it and nothing
@@ -417,7 +500,7 @@
       px = f.x + downShift(f.x, f.face, s, k, fallDir);
     }
     if (!pose) {
-      if (down) pose = DOWN_POSE;
+      if (down) pose = FM.OLD_DOWN_POSE ? DOWN_POSE_OLD : DOWN_POSE;
       else if (isPlayer) pose = (f.state === 'attack' || f.state === 'heavy') ? attackPose(f) : (f.state === 'walk' ? POSE.idle : (POSE[f.state] || POSE.idle));
       else pose = enemyPose(f);
     }
@@ -426,7 +509,23 @@
     const C = c => flashK > 0.05 ? mixWhite(c, flashK) : c;
 
     // shadow: darkest where the shoes meet the street, thinning away from the light
-    contactShadow(ctx, px, py + 1.5, 22 * s, 7 * s, 0.52);
+    if (!FM.SKIP_SHADOW) contactShadow(ctx, px, py + 1.5, 22 * s, 7 * s, 0.52);   // SKIP_SHADOW: qa/check-down.js measures the body alone
+    // a man on the floor casts a man-shaped shadow, lying along the street. Without it, a body half
+    // hidden behind the crowd reads as a head on the ground with nothing attached to it.
+    if (down && !FM.SKIP_SHADOW) {
+      const kd = dyingK(f, isPlayer);
+      const ang = (fallDir || -DOWN_ANGLE) * kd;
+      const reach = DOWN_REACH * s * Math.abs(Math.sin(ang));
+      if (kd > 0.25 && reach > 12) {
+        ctx.save();
+        ctx.globalAlpha = 0.34 * kd;
+        ctx.fillStyle = '#0d0806';
+        ctx.beginPath();
+        ctx.ellipse(px + f.face * reach * 0.5, py + 2.5, reach * 0.62 + 18 * s, 9 * s, 0, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
 
     ctx.save();
     ctx.translate(px, py + (pose.bob || 0));
@@ -438,6 +537,20 @@
       ctx.translate(0, -3 * k);
     }
 
+    // flat on the street the assembled body does not read: draw it as one shape instead
+    if (down && !FM.SKIP_FALLEN) {   // SKIP_FALLEN is the negative control for qa/check-down.js
+      const kf = dyingK(f, isPlayer);
+      // going down: the same silhouette tips from a crouch to flat as the fall completes
+      // getting up: it tips back up on one arm. No frame in between is the assembled standing body
+      // rotated through an angle, which is what used to read as a head and a shoe.
+      const rise = f.state === 'down' ? clamp((f.t - 0.30) / 0.28, 0, 1) : (1 - kf);
+      if (kf > 0.30 || rise > 0) {
+        ctx.globalAlpha = 1;
+        drawFallen(ctx, f, pal, C, rise);
+        ctx.restore();
+        return;
+      }
+    }
     const hipY = -43, shoulderY = -78;
     const lean = pose.lean + (f.state === 'walk' ? Math.sin(f.walkPhase) * 0.03 : 0);
     const shX = Math.sin(lean) * (hipY - shoulderY), shY = hipY - Math.cos(lean) * (hipY - shoulderY);
@@ -1116,6 +1229,38 @@
     night.addColorStop(1, 'rgba(120,40,30,0.18)');
     ctx.fillStyle = night; ctx.fillRect(0, 0, W, 470);
 
+    // the alley has a street behind it, not a painted wall: a second row of buildings, further off,
+    // lower contrast and slightly desaturated, so the awnings hang in front of something
+    ctx.save();
+    for (let i = 0; i < 8; i++) {
+      const bx = -14 + i * 50, bw = 40 + hash01(i, 61) * 22;
+      const by = 198 + hash01(i, 62) * 40;
+      ctx.fillStyle = i % 2 ? 'rgba(58,50,80,0.62)' : 'rgba(48,42,68,0.66)';
+      ctx.fillRect(bx, by, bw, 302 - by);
+      ctx.fillStyle = 'rgba(30,26,44,0.55)';
+      ctx.fillRect(bx - 2, by - 5, bw + 4, 6);
+      // far windows: a few dim lights, no detail
+      for (let wy = by + 12; wy < 288; wy += 17) {
+        for (let wx = bx + 6; wx < bx + bw - 8; wx += 14) {
+          const lit = hash01(i * 13 + wx, wy);
+          if (lit > 0.72) {
+            ctx.fillStyle = 'rgba(255,206,140,' + (0.14 + lit * 0.16).toFixed(3) + ')';
+            ctx.fillRect(wx, wy, 6, 8);
+          } else {
+            ctx.fillStyle = 'rgba(20,16,30,0.35)';
+            ctx.fillRect(wx, wy, 6, 8);
+          }
+        }
+      }
+    }
+    // haze sits between that row and the awnings: distance, not fog
+    const hz = ctx.createLinearGradient(0, 190, 0, 330);
+    hz.addColorStop(0, 'rgba(126,116,158,0.04)');
+    hz.addColorStop(0.65, 'rgba(126,116,158,0.30)');
+    hz.addColorStop(1, 'rgba(120,110,152,0.10)');
+    ctx.fillStyle = hz; ctx.fillRect(0, 190, W, 140);
+    ctx.restore();
+
     // awnings: striped canvas over the shopfronts, alternating so the row reads as a market
     const awn = [[4, 300, 74], [86, 306, 62], [156, 298, 70], [234, 304, 58], [300, 300, 62]];
     for (let i = 0; i < awn.length; i++) {
@@ -1690,8 +1835,7 @@
     block: { x: 214, y: 712, r: 36, label: 'صد' },
     pause: { x: 334, y: 108, r: 15 },
     pauseResume: { x: 180, y: 392, r: 26 },   // half of the drawn button, so the hit zones never overlap
-    pauseQuit: { x: 180, y: 465, r: 21 },
-    mute: { x: 180, y: 520, r: 22 }
+    mute: { x: 180, y: 466, r: 22 }
   };
   FM.UI = UI;
 
@@ -1854,7 +1998,7 @@
     const list = [];
     for (const e of g.enemies) list.push(e);
     if (!g.player.dead || g.player.hp > 0 || g.state === 'dying') list.push(g.player);
-    const floor = f => (f.dead || f.state === 'down') ? 0 : (f.type === 'dog' ? 0.6 : 1);
+    const floor = f => (f.dead || f.state === 'down' || f.state === 'dying') ? 0 : (f.type === 'dog' ? 0.6 : 1);
     list.sort((a, b) => (floor(a) - floor(b)) || (a.z - b.z));
 
     for (const f of list) {
@@ -2115,6 +2259,28 @@
     ctx.restore();
   };
 
+  /* The second teaching line, and the only one about guarding: it fires the first time two men are
+     on the street together, once per run. One line, first time, never again - a line that repeats is
+     a line the player learns to ignore. It sits at y=146, below the tray line, so the two can never
+     cover each other or a button. */
+  Renderer.prototype.drawSecondHint = function (g) {
+    this.secondHintDraws = [];
+    if (!(g.hintSecond > 0) || g.state !== 'play') return;
+    const ctx = this.ctx;
+    const k = clamp(g.hintSecond / 3.4, 0, 1);
+    const a = k > 0.85 ? (1 - k) / 0.15 : Math.min(1, k / 0.25);
+    const y = 146;
+    this.secondHintDraws.push({ x: 156, y: y, x0: 24, x1: 24 + 264, text: 'التاني هو سبب الصد', alpha: a });
+    ctx.save();
+    ctx.globalAlpha = 0.86 * a;
+    ctx.fillStyle = 'rgba(18,10,14,0.82)';
+    rr(ctx, 24, y - 21, 264, 28, 8); ctx.fill();
+    ctx.strokeStyle = 'rgba(242,193,78,0.75)'; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.globalAlpha = a;
+    txt(ctx, 'التاني هو سبب الصد', 156, y, { size: 12.5, weight: 700, color: '#ffe9a8', align: 'center' });
+    ctx.restore();
+  };
+
   Renderer.prototype.drawDodgeHint = function (g) {
     this.hintDraws = [];
     if (!g.hintDodge || g.dodgeDone) return;
@@ -2146,8 +2312,12 @@
       ctx.closePath(); ctx.fill();
     }
     this.hintDraws[0].ring = { x: jx, y: jy, rMax: rMax, chev: chev };
-    // the line itself, in a pill above the controls so it never covers a button
-    const py = 566, pw = 190;
+    // The line itself, in the teaching slot under the HUD - the same slot the tray hint uses.
+    // It used to sit just above the buttons, and that put it exactly on the band where a fallen
+    // body lies: the pill covered the mass and left the head showing, which is the floating head
+    // that came back from the phone-sized frame. The ring still points at the stick; the words
+    // move out of the fight.
+    const py = 112, pw = 190;
     ctx.globalAlpha = 0.92;
     ctx.fillStyle = 'rgba(10,6,12,0.88)';
     rr(ctx, 180 - pw / 2, py - 14, pw, 28, 14); ctx.fill();
@@ -2182,19 +2352,16 @@
     ctx.fillStyle = b1; rr(ctx, 80, 366, 200, 52, 26); ctx.fill();
     ctx.strokeStyle = '#3a1608'; ctx.lineWidth = 4; ctx.stroke();
     txt(ctx, 'كمّل', 180, 393, { size: 22, weight: 900, color: '#3a1208' });
-    // the secondary action is quieter by COLOUR, not by transparency: a see-through button lets the
-    // fight walk through it, and a button you can see through reads as a label, not a button
-    ctx.fillStyle = '#241821'; rr(ctx, 96, 444, 168, 42, 21); ctx.fill();
-    ctx.strokeStyle = 'rgba(242,193,78,0.55)'; ctx.lineWidth = 1.6; ctx.stroke();
-    txt(ctx, 'من الأول', 180, 466, { size: 15, weight: 900, color: '#ffe9c9' });
-    // sound on/off: the same shape as the restart button, so the panel stays one column of choices
+    // There is no restart on this screen. «كمّل» and «من الأول» used to sit 73 px apart - a thumb
+    // width - and the second one throws the run away. A pause screen has one job: get you back into
+    // the fight you were in. The only other control is the sound switch, which cannot lose anything.
     const on = !!(FM.Sfx && FM.Sfx.on);
-    ctx.fillStyle = '#241821'; rr(ctx, 96, 498, 168, 44, 22); ctx.fill();
+    ctx.fillStyle = '#241821'; rr(ctx, 96, 444, 168, 44, 22); ctx.fill();
     ctx.strokeStyle = on ? 'rgba(242,193,78,0.55)' : 'rgba(255,255,255,0.28)'; ctx.lineWidth = 1.6; ctx.stroke();
-    txt(ctx, on ? 'الصوت شغال' : 'الصوت مقفول', 196, 520, { size: 14, weight: 900, color: on ? '#ffe9c9' : 'rgba(255,230,200,0.72)' });
+    txt(ctx, on ? 'الصوت شغال' : 'الصوت مقفول', 196, 466, { size: 14, weight: 900, color: on ? '#ffe9c9' : 'rgba(255,230,200,0.72)' });
     // a tiny speaker, so the state reads without the words
     ctx.save();
-    ctx.translate(126, 520);
+    ctx.translate(126, 466);
     ctx.fillStyle = on ? '#ffd166' : 'rgba(255,230,200,0.5)';
     ctx.beginPath(); ctx.moveTo(-8, -4); ctx.lineTo(-3, -4); ctx.lineTo(3, -9); ctx.lineTo(3, 9); ctx.lineTo(-3, 4); ctx.lineTo(-8, 4); ctx.closePath(); ctx.fill();
     if (on) {
@@ -2725,7 +2892,12 @@
     ctx.strokeStyle = '#3a1608'; ctx.lineWidth = 4; ctx.stroke();
     txt(ctx, 'كمّل بلا نهاية', 180, 417, { size: 20, weight: 900, color: '#3a1208' });
     ctx.fillStyle = 'rgba(255,255,255,0.1)'; rr(ctx, 92, 458, 176, 40, 20); ctx.fill();
-    txt(ctx, 'من الأول', 180, 479, { size: 15, weight: 900, color: '#ffe9c9' });
+    // restarting from here takes two taps: the first arms it and says so, the second one does it.
+    // This panel is one thumb away from the continue button, and it is the last thing standing
+    // between a mis-tap and a thrown-away run.
+    const armed = g.quitConfirm > 0;
+    if (armed) { ctx.fillStyle = 'rgba(160,40,40,0.55)'; rr(ctx, 92, 458, 176, 40, 20); ctx.fill(); }
+    txt(ctx, armed ? 'متأكد؟ اضغط تاني' : 'من الأول', 180, 479, { size: 15, weight: 900, color: armed ? '#ffd9d9' : '#ffe9c9' });
     ctx.restore();
   };
 
@@ -2790,7 +2962,10 @@
         ctx.restore();
       }
     }
-    if (g.state !== 'title') this.drawHUD(g);
+    // The HUD is the live fight's furniture. Under the pause overlay it was the one bright thing on a
+    // dimmed screen, floating above the panel as if the fight were still running; the panel already
+    // repeats the wave and the score, so the HUD simply steps out while the game is paused.
+    if (g.state !== 'title' && (g.state !== 'paused' || FM.SHOW_HUD_WHEN_PAUSED)) this.drawHUD(g);
     if (g.state === 'play' || g.state === 'dying') this.drawPauseButton(g);
     if (g.state === 'paused') this.drawPaused(g);
     if (g.state === 'play') this.drawLastOne(g, dt);
@@ -2813,7 +2988,7 @@
     if (g.state === 'play') this.drawControls(g);
     // on top of the controls: the ring is around the stick, and the stick's own pad would paint
     // over its lower half if this went first
-    if (g.state !== 'title') { this.drawDodgeHint(g); this.drawTrayHint(g); }
+    if (g.state !== 'title') { this.drawDodgeHint(g); this.drawTrayHint(g); this.drawSecondHint(g); }
     ctx.restore();
   };
 

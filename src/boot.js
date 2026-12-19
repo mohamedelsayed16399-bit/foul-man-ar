@@ -33,6 +33,7 @@
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
+  FM.__renderer = R;
 
   const params = new URLSearchParams(location.search);
   const demo = params.get('demo') === '1';
@@ -40,6 +41,7 @@
   const fast = Math.max(0, Math.min(120, Number(params.get('fast') || 0) || 0));
 
   const g = new FM.Engine({ seed: demo ? Number(params.get('seed') || 7) : (Date.now() % 100000), bot: demo, hintDodge: !dodged() });
+  FM.__game = g;   // qa/check-pause-quit.js drives the live game, not a copy of it
   g.best = readBest();
   g.bestWave = readWave();
   FM.Sfx.on = !muted();      // the player's choice, remembered between runs
@@ -107,7 +109,7 @@
     }
     if (g.state === 'victory') {
       if (p.y > 380 && p.y < 448) { g.endless = true; g.state = 'play'; g.nextWave(); }
-      else if (p.y > 450 && p.y < 505) { g.endless = false; startRun(); }
+      else if (p.y > 450 && p.y < 505) { if (FM.LEGACY_QUIT || g.tapRestart()) { g.endless = false; startRun(); } return; }
       return;
     }
     if (g.state === 'upgrade') {
@@ -120,7 +122,8 @@
     }
     if (g.state === 'paused') {
       if (hit(UI.pauseResume, p.x, p.y, 18)) { g.resume(); return; }
-      if (hit(UI.pauseQuit, p.x, p.y, 14)) { startRun(); return; }
+      // LEGACY_QUIT restores the single-press restart for qa/check-pause-quit.js's control
+      if (FM.LEGACY_QUIT && hit({ x: 180, y: 465, r: 21 }, p.x, p.y, 14)) { startRun(); return; }
       if (hit(UI.mute, p.x, p.y, 10)) {
         FM.Sfx.on = !FM.Sfx.on; storeMuted(!FM.Sfx.on);
         if (FM.Sfx.on) FM.Sfx.startMusic(); else FM.Sfx.stopMusic();
@@ -186,6 +189,35 @@
   /* ---------------- keyboard ---------------- */
   const keys = {};
   const lastDir = { t: 0, k: '' };
+  // qa/check-pause-quit.js drives the real pointer handler rather than re-implementing its hit
+  // tests: one tap at a design coordinate, exactly what a thumb at that pixel does.
+  FM.__tap = function (x, y) {
+    const sc = (isFinite(R.scale) && R.scale > 0) ? R.scale : 1;
+    const ox = isFinite(R.ox) ? R.ox : 0, oy = isFinite(R.oy) ? R.oy : 0;
+    const ev = { pointerId: 91, clientX: ox + x * sc, clientY: oy + y * sc, preventDefault() {} };
+    onDown(ev); onUp(ev);
+  };
+
+  // qa/check-latch.js needs a press and a release as separate events, because the defect it looks
+  // for lives exactly between them: an assign on down that nothing ever undoes.
+  FM.__hold = function (x, y, id) {
+    const sc = (isFinite(R.scale) && R.scale > 0) ? R.scale : 1;
+    const ox = isFinite(R.ox) ? R.ox : 0, oy = isFinite(R.oy) ? R.oy : 0;
+    onDown({ pointerId: id || 71, clientX: ox + x * sc, clientY: oy + y * sc, preventDefault() {} });
+  };
+  FM.__move = function (x, y, id) {
+    const sc = (isFinite(R.scale) && R.scale > 0) ? R.scale : 1;
+    const ox = isFinite(R.ox) ? R.ox : 0, oy = isFinite(R.oy) ? R.oy : 0;
+    onMove({ pointerId: id || 71, clientX: ox + x * sc, clientY: oy + y * sc, preventDefault() {} });
+  };
+  FM.__release = function (x, y, id) {
+    const sc = (isFinite(R.scale) && R.scale > 0) ? R.scale : 1;
+    const ox = isFinite(R.ox) ? R.ox : 0, oy = isFinite(R.oy) ? R.oy : 0;
+    onUp({ pointerId: id || 71, clientX: ox + x * sc, clientY: oy + y * sc, preventDefault() {} });
+  };
+  FM.__key = function (k, down) { keys[String(k).toLowerCase()] = !!down; };
+  FM.__read = function () { readKeys(); return g.input; };
+
   window.addEventListener('keydown', e => {
     const k = e.key.toLowerCase();
     if (!keys[k]) {                      // a fresh press, not a held-key repeat
@@ -222,6 +254,22 @@
     g.input.heavy = g.btns.heavy || !!keys['k'] || !!keys['x'];
     g.input.block = g.btns.block || !!keys['l'] || !!keys['c'] || !!keys['shift'];
   }
+
+  /* A held input whose release never arrives latches the control on: alt-tab while walking, a phone
+     call over the game, the browser stealing the gesture, a finger lifted off the canvas. Nothing in
+     this layer reads a stale value once these fire, so every one of them zeroes the whole input. */
+  function clearInput() {
+    if (FM.LEGACY_LATCH) return;         // the control: the old behaviour, where only a release cleared
+    for (const k in keys) keys[k] = false;
+    g.btns.punch = false; g.btns.heavy = false; g.btns.block = false;
+    g.joy.active = false; g.joy.kx = 0; g.joy.ky = 0;
+    g.input.x = 0; g.input.z = 0;
+    g.input.punch = false; g.input.heavy = false; g.input.block = false;
+    pointers.clear();
+  }
+  FM.__clearInput = clearInput;
+  window.addEventListener('blur', clearInput);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) clearInput(); });
 
   /* ---------------- loop ---------------- */
   let last = performance.now(), acc = 0;

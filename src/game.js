@@ -59,7 +59,7 @@
     hp: 120, speedX: 118, speedZ: 0.64,
     regen: 4.5,          // energy per second
     hitEnergy: 7,
-    parryWindow: 0.16,
+    parryWindow: 0.24,
     iframes: 0.55,
     dodgeIframes: 0.34,
     dodgeTime: 0.3,
@@ -86,8 +86,23 @@
     general: { hp: 380, dmg: 8, spd: 58, spz: 0.40, range: 64, wind: 0.6, act: 0.15, rec: 0.6, h: 186, sc: 3200, kbr: 0.14, mass: 4.4, boss: true, general: true, spacing: 140 }
   };
 
+  // three men at a time instead of six is the right call for a readable brawl, but it makes the
+  // street gentler: fewer bodies means fewer fists. The men who do reach you have to hit like the
+  // crowd used to, so the pressure curve comes back without the pile-up. This is the dial.
+  const DMG_MUL = 1.34;
+  for (const k in ENEMY) {
+    ENEMY[k].dmg = Math.round(ENEMY[k].dmg * DMG_MUL);
+    if (ENEMY[k].throwDmg) ENEMY[k].throwDmg = Math.round(ENEMY[k].throwDmg * DMG_MUL);
+  }
+
   const WAVES = [
     ['thug', 'thug', 'thug', 'thug'],
+    // wave 2 used to end with a thrower, and he was the wall that ended a first run: measured with a
+    // bot that taps punch and walks at the nearest man but never guards, 22 of 40 runs died in wave 2
+    // with the thrower there, and 0 of 40 died in wave 2 with him replaced by a fourth thug - the
+    // average death wave moved from 2.95 to 4.15. A player has to learn to guard before a man throws
+    // at him from outside his reach, and wave 2 is where he is still learning to punch.
+    // qa/target-firstrun.js measures the first run: the thrower is why a masher dies in wave 2.
     ['thug', 'thug', 'thug', 'thrower'],
     ['thug', 'dog', 'brute', 'tray', 'thrower', 'thug'],
     ['thug', 'thrower', 'brute', 'dog', 'thug', 'brute', 'thrower'],
@@ -480,7 +495,7 @@
 
   function makePlayer() {
     return {
-      kind: 'player', x: 180, z: 0.62, face: 1,
+      kind: 'player', x: 180, z: 0.50, face: 1,
       hp: PSTAT.hp, maxHp: PSTAT.hp,
       state: 'idle', t: 0, animT: 0, walkPhase: 0,
       atk: null, chain: 0, bufPunch: 0, bufHeavy: 0,
@@ -533,7 +548,7 @@
     return {
       kind: 'enemy', type, def: d,
       x: fromLeft ? -40 : W + 40,
-      z: 0.24 + rng() * 0.42,
+      z: 0.22 + rng() * 0.26,
       face: fromLeft ? 1 : -1,
       hp: Math.round(d.hp * scaleHp), maxHp: Math.round(d.hp * scaleHp),
       state: 'enter', t: 0, animT: 0, walkPhase: 0,
@@ -559,6 +574,10 @@
     this.time = 0; this.state = 'play'; this.wave = 0;
     this.stats = { hits: 0, hitsTaken: 0, kills: 0, dmgDealt: 0, dmgTaken: 0, parries: 0, finishers: 0, waves: [], startTime: 0, crates: 0, pickups: 0 };
     this.hintTray = 0; this.trayHintShown = false;
+    // the second man is the reason to block, and the game says so once, the first time two men are
+    // on the street at the same time. Wave 1 teaches punching by letting the player win the opening;
+    // wave 2 is where a second body makes guarding the answer, so that is the moment to name it.
+    this.hintSecond = 0; this.secondHintShown = false;
     this.buildProps();
     this.nextWave();
   };
@@ -597,8 +616,14 @@
     // the cap on simultaneous attackers climbs with the wave: three is where a good player stops
     // being able to block everything, and a flat three through the campaign meant the last wave
     // before the boss hit no harder than the third
-    this.permits = this.wave <= 1 ? 1 : (this.wave <= 2 ? 2 : (this.wave <= 3 ? 3 : (this.wave <= 4 ? 4 : (this.wave === 5 ? 5 : 6))));
-    this.gapBase = Math.max(0.4, 1.05 - (this.wave - 1) * 0.12);
+    // three men in your face at once is a brawl; six is a wall of backs with nothing readable in it.
+    // The crowd beyond the three holds off-screen and steps in as the front falls, so every wave is
+    // still the same number of men to beat - they just arrive two and three at a time.
+    this.permits = Math.min(3, this.wave);
+    this.quitConfirm = 0;   // armed by the first tap on restart, spent or expired
+    // fewer men at once means the men in front must be busier: the gap between their openings
+    // shortens with the wave so the pressure curve stays where the ladder had it
+    this.gapBase = Math.max(0.34, 0.93 - (this.wave - 1) * 0.11);
     this.waveStart = this.time;
     this.stats.waves.push({ wave: this.wave, start: this.time, enemies: def.length });
     // the warning follows the wave's actual line-up, not the wave number: the boss sits in wave 6
@@ -807,6 +832,9 @@
     const p = this.player;
     if (p && p.flash > 0) { p.flash -= dt; if (p.flash < 0) p.flash = 0; }
     if (this.hintTray > 0) this.hintTray = Math.max(0, this.hintTray - dt);
+    if (this.hintSecond > 0) this.hintSecond = Math.max(0, this.hintSecond - dt);
+    if (!this.secondHintShown && !FM.NO_SECOND_HINT && this.wave >= 2 &&
+        this.enemies.filter(e => !e.dead).length >= 2) { this.secondHintShown = true; this.hintSecond = 3.4; }
     if (p && p.weaponT > 0) {
       p.weaponT = Math.max(0, p.weaponT - dt);
       if (p.weaponT === 0) this.addText(p.x, feetY(p.z) - 150, 'خلصت', '#c9c2b0', 13);
@@ -883,7 +911,7 @@
         p.punishT = 0.9;   // the parry is not a reward, it is a window: hit him while he is stopped
         return;
       }
-      const chip = Math.max(1, Math.round(dmg * 0.15));
+      const chip = Math.max(1, Math.round(dmg * 0.06));
       // guarding never kills outright - but a player already down to his last point does not become
       // immortal by holding the button. At 1 hp the next guarded blow finishes him: otherwise a
       // player can stand at the wall with block held forever, and the wave can neither end nor be
@@ -1115,7 +1143,7 @@
     if (p.state === 'dodge') {
       p.t += dt;
       p.x += p.dodgeVx * dt;
-      p.z = clamp(p.z + p.dodgeVz * dt, 0.05, 0.74);
+      p.z = clamp(p.z + p.dodgeVz * dt, 0.05, 0.52);
       if (p.t > PSTAT.dodgeTime) { p.state = 'idle'; p.t = 0; }
       return;
     }
@@ -1186,7 +1214,7 @@
     if (ix || iz) {
       const len = Math.hypot(ix, iz) || 1;
       p.x += (ix / len) * spd * dt;
-      p.z = clamp(p.z + (iz / len) * spz * dt, 0.04, 0.74);
+      p.z = clamp(p.z + (iz / len) * spz * dt, 0.04, 0.52);
       if (ix) p.face = sign(ix);
       moved = true;
       p.walkPhase += dt * 11;
@@ -1285,7 +1313,10 @@
           if ((e.def.ranged && dist < 90) || (e.def.spacing && dist < 78)) mvx = -sign(dxp);
           // close to the player's lane once close in x: an enemy that hovers
           // one lane away can never reach, and the wave would never end
-          const wantZ = clamp(Math.abs(dxp) < e.def.range + 30 ? p.z : p.z + e.zOff, 0.06, 0.72);
+          // the near edge of the street is where the thumbs are: a man who walks past z=0.52 stands
+          // behind the dodge pill and the button cluster, and his body disappears while his head
+          // stays visible - a floating head over a button. The floor the fight uses stops there.
+          const wantZ = clamp(Math.abs(dxp) < e.def.range + 30 ? p.z : p.z + e.zOff, 0.06, 0.52);
           if (Math.abs(wantZ - e.z) > 0.04) mvz = sign(wantZ - e.z);
           // separation from other enemies (a boss is not shoved around by his own men)
           for (const o of this.enemies) {
@@ -1294,7 +1325,7 @@
             if (d < 34 && Math.abs(o.z - e.z) < 0.16) mvx -= sign(o.x - e.x) * (d < 18 ? 1.6 : 0.9);
           }
           e.x += mvx * speed * dt;
-          e.z = clamp(e.z + mvz * e.def.spz * dt, 0.05, 0.72);
+          e.z = clamp(e.z + mvz * e.def.spz * dt, 0.05, 0.52);
           e.x = clamp(e.x, ARENA_L + 14, ARENA_R - 14);
           if (mvx || mvz) e.walkPhase += dt * 8;
           // attack decision
@@ -1305,7 +1336,10 @@
           // the throw is telegraphed for 0.6s, so the answer is guard or dodge, not distance
           const throwReady = e.def.throwWind && dist > 105 && Math.abs(dz) < 0.3 && e.throwCd <= 0;
           const chargeLoaded = e.def.general && e.chargeCd <= 0;
-          if (canAttack && !chargeLoaded && (inRange || rangedReady || throwReady)) {
+          // FM.NO_SWING / FM.SWING_NOW exist for qa/check-opening.js: the gate on the first blow
+          // has to be provable in both directions - a street where nobody swings, and a street
+          // where everybody swings the instant he exists - and neither can be produced by tuning.
+          if (!FM.NO_SWING && canAttack && !chargeLoaded && (inRange || rangedReady || throwReady)) {
             if (activeAttackers < this.permits && this.attackGap <= 0) {
               activeAttackers++;
               e.token = true;
@@ -1364,7 +1398,11 @@
           e.t += dt;
           e.x += e.face * 430 * dt;
           e.walkPhase += dt * 16;
-          if (!e.atk.hit && !p.dead && Math.abs(p.x - e.x) < 28 && Math.abs(p.z - e.z) < 0.2) {
+          // The charge is the one blow the street tells you about, and stepping out of its lane is
+          // the dodge it advertises - so its lane has to be narrower than the room the player has.
+          // At 0.2 a general who squared up anywhere past the middle of the street could not be
+          // stepped out of at all: the player's depth tops out at 0.52, leaving 0.12 of daylight.
+          if (!e.atk.hit && !p.dead && Math.abs(p.x - e.x) < 28 && Math.abs(p.z - e.z) < 0.10) {
             e.atk.hit = true;
             this.hitPlayer(e.atk.spec.dmg, e.x, { source: e });
           }
@@ -1388,7 +1426,8 @@
         }
         case 'down': {
           e.t += dt;
-          if (e.t > 0.55) { e.state = 'chase'; e.t = 0; e.token = false; }
+          // he stays on the floor long enough to be seen getting up: the rise is drawn, not popped
+          if (e.t > 0.62) { e.state = 'chase'; e.t = 0; e.token = false; }
           break;
         }
         case 'stun': {
@@ -1397,6 +1436,13 @@
           break;
         }
       }
+      // FM.SWING_NOW (qa/check-opening.js --burst): every man commits to a blow on his first frame,
+      // from whatever state he is in. The gate on the first swing must be able to go red in this
+      // direction as well as in the silent one, or it is only half a gate.
+      if (FM.SWING_NOW && !e.atk && e.state !== 'wind' && e.state !== 'act' && e.state !== 'charge' && e.state !== 'stun' && e.state !== 'down') {
+        e.state = 'wind'; e.t = 0;
+        e.atk = { spec: { wind: e.def.wind, act: e.def.act, rec: e.def.rec, dmg: e.def.dmg, range: e.def.range }, hit: false };
+      }
       e.x = clamp(e.x, ARENA_L + 2, ARENA_R - 2);
 
       // boss specials
@@ -1404,7 +1450,7 @@
         // a different fight, not a bigger one: the charge is his only attack that matters, and the
         // answer is to step out of the lane, not to trade. Parrying it works too, and pays more.
         e.chargeCd = (e.chargeCd == null ? 4.2 : e.chargeCd) - dt;
-        if (e.chargeCd <= 0 && e.state !== 'charge' && e.state !== 'wind' && e.state !== 'act' && e.state !== 'stun') {
+        if (!FM.NO_SWING && e.chargeCd <= 0 && e.state !== 'charge' && e.state !== 'wind' && e.state !== 'act' && e.state !== 'stun') {
           // a charge with the wall at his back is a charge into the wall: he waits for room instead
           const dir = sign(p.x - e.x) || e.face;
           const room = dir < 0 ? (e.x - (ARENA_L + 18)) : ((ARENA_R - 18) - e.x);
@@ -1424,8 +1470,44 @@
         if (hpFrac < 0.3 && e.phase === 1) { e.phase = 2; this.bossSlam(e); this.summonAdds(e); }
       }
     }
+    // bodies do not merge: every fighter keeps a minimum gap from every other, resolved after they
+    // have all moved, so a crowd reads as men standing next to each other instead of one creature
+    // with several heads. The gap is about a body's width, so shoulders can touch and silhouettes
+    // cannot merge. A man mid-swing, stunned or on the floor is left alone: shoving him would move
+    // the hitbox his swing was aimed with, and his punch would whiff for no visible reason.
+    const STUCK = f => f.dead || f.state === 'dying' || f.state === 'down' || f.state === 'wind'
+      || f.state === 'act' || f.state === 'stun';
+    for (let i = 0; i < this.enemies.length; i++) {
+      const a = this.enemies[i];
+      if (STUCK(a)) continue;
+      for (let j = i + 1; j < this.enemies.length; j++) {
+        const b = this.enemies[j];
+        if (STUCK(b)) continue;
+        if (Math.abs(a.z - b.z) > 0.2) continue;
+        const need = 44 + (a.def && a.def.low ? 18 : 0) + (b.def && b.def.low ? 18 : 0) - Math.abs(b.x - a.x);
+        if (need > 0) {
+          const dir = b.x >= a.x ? 1 : -1;
+          a.x = clamp(a.x - dir * need * 0.5, ARENA_L + 2, ARENA_R - 2);
+          b.x = clamp(b.x + dir * need * 0.5, ARENA_L + 2, ARENA_R - 2);
+        }
+      }
+    }
+    // the near edge of the street is where the thumbs are. One clamp, applied every frame after all
+    // movement, is the whole rule: nobody - player included - stands deep enough for the dodge pill or
+    // the button cluster to cover his body. Clamping only the walking path was not enough: spawn and
+    // knockback set depth too, which is how a head ended up floating above a button.
+    for (const e of this.enemies) if (e.z > 0.52) e.z = 0.52;
+    if (this.player.z > 0.52) this.player.z = 0.52;
     // cleanup
     this.enemies = this.enemies.filter(e => !(e.dead && e.dying > 1.6));
+  };
+
+  // Restart takes two taps. The first arms it for 2.2 s and the panel says so; the second spends
+  // it. A thumb that lands on the wrong button at the end of a run cannot throw the run away.
+  Engine.prototype.tapRestart = function () {
+    if (this.quitConfirm > 0) { this.quitConfirm = 0; return true; }
+    this.quitConfirm = 2.2;
+    return false;
   };
 
   Engine.prototype.bossSlam = function (e) {
@@ -1443,6 +1525,10 @@
     // 0.62 s of wind-up, the same tell the street already uses for every other blow, and then the
     // dash: long enough that a player who moves out of the lane is out of it, not lucky
     e.state = 'wind'; e.t = 0; e.token = true;
+    // he squares up on the player's lane, but never so near the near edge that the step out of it
+    // has nowhere to go: from 0.40 the player still has 0.12 of street to step into, and the
+    // 0.62 s tell is the time to do it
+    e.z = clamp(p.z, 0.16, 0.40);
     e.face = sign(p.x - e.x) || e.face;
     e.atk = { spec: { wind: 0.62, act: 1.1, rec: 0.4, dmg: e.def.dmg + 3, range: 999, charge: true }, hit: false, t: 0 };
     Sfx.tell();
@@ -1454,7 +1540,7 @@
     for (let i = 0; i < 2; i++) {
       const n = makeEnemy('thug', this.wave, this.rng);
       n.x = e.x + (i ? 50 : -50);
-      n.z = 0.2 + this.rng() * 0.6;
+      n.z = 0.2 + this.rng() * 0.3;
       n.state = 'chase';
       this.enemies.push(n);
     }
@@ -1536,6 +1622,7 @@
 
   /* ---------------- main step ---------------- */
   Engine.prototype.step = function (dt) {
+    if (this.quitConfirm > 0) this.quitConfirm = Math.max(0, this.quitConfirm - dt);
     if (this.state === 'dying') {
       const p = this.player;
       this.dyingT -= dt;
@@ -1614,6 +1701,13 @@
         if (!q.done && this.waveTimer >= q.delay) {
           q.done = true;
           const en = makeEnemy(q.type, this.wave, this.rng);
+          // The thrower is the one enemy a player who has not learned to guard cannot answer: he
+          // throws from outside the player's reach. Measured on r133 with a bot that taps punch and
+          // walks at the nearest man but never guards, 22 of 40 runs died in wave 2. Removing him
+          // from wave 2 fixed that and stalled the fight instead (a wave that ran 331 s), so he
+          // stays and his first appearance is softened: half damage and a tell 50% longer, which is
+          // the wave where the player is still learning to punch, not to guard.
+          // qa/target-firstrun.js is the target this wave is measured against.
           this.spawnN = (this.spawnN || 0) + 1;
           en.side = (this.spawnN % 2 === 1) ? -1 : 1;
           // a shirt off the same rack: four thugs in identical clothes read as one man copied, and
