@@ -317,3 +317,25 @@ GitHub commits it under that name while the real `index.html` stays on the old b
 twice on 2026-12-19 and both times `cmp` against `dist/index.html` was what caught it (BLOB_DIFF).
 The rule: acquire a fresh lease for every upload, and read the staged file name on the page before
 pressing commit. If it says `index (2).html`, release the lease and start a new one.
+
+## A measurement and a screenshot can be photographing different instants
+
+Three rounds of "the ink check says the body is continuous, the frame says it is a head and a shoe"
+were both honest and both right. The harness forced a settled state and measured the finished
+drawing; the live frame caught the half-second get-up in progress. Before doubting either the
+instrument or the picture, check that they are looking at the same moment.
+
+The general form: a state that lasts less than a second is invisible to a screenshot taken at a
+random instant and to a harness that pins the state. Sample the transition frame by frame and
+measure every frame, and label which instant each piece of evidence comes from.
+
+## Falling and getting up are drawn, not rotated
+
+The standing fighter is assembled from parts that move independently, which is right while he is
+upright. Flat on the street those parts separate: a head here, a shoe there, nothing readable
+between them at 360 px. So the fallen body is one silhouette - feet, legs, hips, torso and head in a
+single path, one outline round the whole union, head drawn smaller than the standing head - and
+getting up is that same silhouette tipping up on a bracing arm with the legs shortening under it.
+Measured by qa/check-down.js: settled 2.83:1, 3.5 heads long, zero holes; the fall and the get-up
+have zero holes at every sampled frame. The control (the assembled body behind FM.SKIP_FALLEN) fails
+on length, aspect and continuity.
