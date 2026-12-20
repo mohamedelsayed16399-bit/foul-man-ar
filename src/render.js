@@ -1838,7 +1838,7 @@
     punch: { x: 288, y: 690, r: 36, label: 'ضرب' },
     heavy: { x: 238, y: 622, r: 36, label: 'قاضية' },
     block: { x: 212, y: 690, r: 36, label: 'صد' },
-    pause: { x: 334, y: 108, r: 15 },
+    pause: { x: 306, y: 196, r: 22 },
     pauseResume: { x: 180, y: 392, r: 26 },   // half of the drawn button, so the hit zones never overlap
     mute: { x: 180, y: 466, r: 22 }
   };
@@ -2278,14 +2278,14 @@
     const k = clamp(g.hintTray / 3.4, 0, 1);
     const a = k > 0.85 ? (1 - k) / 0.15 : Math.min(1, k / 0.25);
     const y = 112;   // under the HUD: a teaching line must never sit on top of a button
-    this.trayHintDraws.push({ x: 156, y: y, x0: 24, x1: 24 + 264, text: 'الصاج بيتكسر بالتقيلة', alpha: a });
+    this.trayHintDraws.push({ x: 150, y: y, x0: 24, x1: 24 + 252, text: 'الصاج بيتكسر بالتقيلة', alpha: a });
     ctx.save();
     ctx.globalAlpha = 0.86 * a;
     ctx.fillStyle = 'rgba(18,10,14,0.82)';
-    rr(ctx, 24, y - 21, 264, 28, 8); ctx.fill();   // stops short of the pause button at x=323
+    rr(ctx, 24, y - 21, 252, 28, 8); ctx.fill();   // stops 6 px short of the pause button's left edge
     ctx.strokeStyle = 'rgba(242,193,78,0.75)'; ctx.lineWidth = 1.6; ctx.stroke();
     ctx.globalAlpha = a;
-    txt(ctx, 'الصاج بيتكسر بالتقيلة', 156, y, { size: 12.5, weight: 700, color: '#ffe9a8', align: 'center' });
+    txt(ctx, 'الصاج بيتكسر بالتقيلة', 150, y, { size: 12.5, weight: 700, color: '#ffe9a8', align: 'center' });
     ctx.restore();
   };
 
