@@ -1828,16 +1828,46 @@
   }
   FM.txtLtr = txtLtr;
 
+  // The controls moved out of the phone's danger band (r145). Android reserves a strip at the
+  // bottom and about 20 px at each side, and a button there is swallowed by the system gesture.
+  // Measured at 360x800 with the old table: the joystick's left edge was 20 px from the side and its
+  // bottom 32 px from the bottom, the block button's bottom 42 px, and the pause target was 30x30.
+  // The floor is 24 px at the sides, 48 px at the bottom, and a 44x44 touch target.
   const UI = {
-    joy: { x: 78, y: 700, r: 58 },
-    punch: { x: 300, y: 700, r: 36, label: 'ضرب' },
-    heavy: { x: 238, y: 630, r: 36, label: 'قاضية' },
-    block: { x: 214, y: 712, r: 36, label: 'صد' },
+    joy: { x: 92, y: 672, r: 58 },
+    punch: { x: 288, y: 690, r: 36, label: 'ضرب' },
+    heavy: { x: 238, y: 622, r: 36, label: 'قاضية' },
+    block: { x: 212, y: 690, r: 36, label: 'صد' },
     pause: { x: 334, y: 108, r: 15 },
     pauseResume: { x: 180, y: 392, r: 26 },   // half of the drawn button, so the hit zones never overlap
     mute: { x: 180, y: 466, r: 22 }
   };
   FM.UI = UI;
+
+  // Every button, in one place, as a rectangle in design pixels. A canvas game has no DOM boxes,
+  // so a distance or safe-area gate had nothing to read; this is that list. FM.buttons(screen)
+  // returns the buttons on one screen, FM.buttons() returns every screen.
+  FM.buttons = function (screen) {
+    const r = (id, x, y, w, h) => ({ id: id, x: x, y: y, w: w, h: h });
+    const all = {
+      title: [r('start', 68, 486, 224, 68)],
+      play: [
+        r('joy', UI.joy.x - UI.joy.r, UI.joy.y - UI.joy.r, UI.joy.r * 2, UI.joy.r * 2),
+        r('punch', UI.punch.x - UI.punch.r, UI.punch.y - UI.punch.r, UI.punch.r * 2, UI.punch.r * 2),
+        r('heavy', UI.heavy.x - UI.heavy.r, UI.heavy.y - UI.heavy.r, UI.heavy.r * 2, UI.heavy.r * 2),
+        r('block', UI.block.x - UI.block.r, UI.block.y - UI.block.r, UI.block.r * 2, UI.block.r * 2),
+        r('pause', UI.pause.x - UI.pause.r, UI.pause.y - UI.pause.r, UI.pause.r * 2, UI.pause.r * 2)
+      ],
+      upgrade: [0, 1, 2].map(i => r('card' + (i + 1), 32, 232 + i * 104, 296, 92)),
+      gameover: [r('restart', 32, 430, 296, 110)],
+      victory: [r('endless', 32, 380, 296, 68), r('restart', 32, 450, 296, 55)],
+      paused: [
+        r('resume', UI.pauseResume.x - UI.pauseResume.r, UI.pauseResume.y - UI.pauseResume.r, UI.pauseResume.r * 2, UI.pauseResume.r * 2),
+        r('mute', UI.mute.x - UI.mute.r, UI.mute.y - UI.mute.r, UI.mute.r * 2, UI.mute.r * 2)
+      ]
+    };
+    return screen ? all[screen] : all;
+  };
 
   function Renderer(canvas) {
     this.canvas = canvas;
@@ -2286,7 +2316,7 @@
     if (!g.hintDodge || g.dodgeDone) return;
     if (g.state !== 'play' || g.wave !== 1) return;
     const ctx = this.ctx;
-    const jx = 78, jy = 700, jr = 58;            // the stick's own home on a 360 x 800 screen
+    const jx = UI.joy.x, jy = UI.joy.y, jr = UI.joy.r;   // the stick's own home, wherever the table puts it
     const pulse = 0.5 + 0.5 * Math.sin(this.t * 3.4);
     this.hintDraws.push({ x: jx, y: jy, text: 'اسحب بسرعة للدودج', pulse: pulse });
     ctx.save();
@@ -2826,7 +2856,7 @@
       const cg = ctx.createLinearGradient(30, y, 330, y + 96);
       cg.addColorStop(0, pressed ? 'rgba(255,200,110,0.35)' : 'rgba(40,24,32,0.92)');
       cg.addColorStop(1, pressed ? 'rgba(255,150,60,0.25)' : 'rgba(24,14,20,0.92)');
-      ctx.fillStyle = cg; rr(ctx, 26, y, 308, 92, 16); ctx.fill();
+      ctx.fillStyle = cg; rr(ctx, 32, y, 296, 92, 16); ctx.fill();
       ctx.strokeStyle = 'rgba(242,193,78,0.7)'; ctx.lineWidth = 2; ctx.stroke();
       ctx.fillStyle = 'rgba(242,193,78,0.14)';
       ctx.beginPath(); ctx.arc(60, y + 46, 24, 0, TAU); ctx.fill();

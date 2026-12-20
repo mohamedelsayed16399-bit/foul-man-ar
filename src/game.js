@@ -1840,7 +1840,7 @@
 
     // 2) is something about to land, judged on the delayed picture
     const mid = this.botSkill === 'mid';
-    let danger = null, incoming = false, dodgeAt = null;
+    let danger = null, incoming = false, dodgeAt = null, soonest = 9;
     if (this.botGuardHold > 0) this.botGuardHold -= dt;
     for (let i = 0; i < seen.e.length; i++) {
       const e = seen.e[i];
@@ -1868,7 +1868,15 @@
         if (e.state === 'wind' || e.state === 'act') { danger = e; break; }   // guard up early, no timing
         continue;
       }
-      if (!mid && (e.state === 'wind' || e.state === 'act')) incoming = true;
+      if (!mid && (e.state === 'wind' || e.state === 'act')) {
+        incoming = true;
+        // how long until this blow actually lands. "incoming" was a yes/no, so with four men on
+        // the street the perfect bot saw an incoming blow on nearly every frame and spent the
+        // fight waiting: measured on r144 it threw 10.4 hits a campaign against 18.1 for the rung
+        // that never guards. A good player punches into a wind-up that cannot reach him in time.
+        const left = e.state === 'act' ? 0 : Math.max(0, (e.wind || 0) - e.t);
+        if (left < soonest) soonest = left;
+      }
       if (e.state === 'act') { danger = e; break; }
       if (e.state === 'wind' && e.wind) {
         // he presses guard so the block has been up for just under a parry window when the blow
@@ -1895,6 +1903,16 @@
     // Measured: a wave that never ended, 100 s of guard with the player on 27 hp and not one punch
     // thrown. After a beat of pure defence he commits to a trade instead.
     const mustAttack = !FM.botNeverCommits && this.botHold > 1.1;
+    // a man on the floor, or a parry's punish window, is a free hit: take it instead of guarding,
+    // whatever else is winding. This is the whole point of timing a parry, and a bot that blocks
+    // through its own opening is not measuring the design.
+    const openMan = tgt && (seen.e.some(e => !e.dead && e.state === 'down') || p.punishT > 0);
+    if (openMan && !mid && Math.abs(tgt.x - p.x) < COMBO[0].range + 6 && Math.abs(tgt.z - p.z) < 0.18) {
+      p.face = sign(tgt.x - p.x) || p.face;
+      this.botHold = 0;
+      if (p.energy >= p.heavyCost && this.rng() < 0.5) inp.heavy = true; else inp.punch = true;
+      return;
+    }
     if (!mid && this.botGuardHold > 0 && !mustAttack) { inp.block = true; this.botHold += dt; return; }
     if (danger && !mustAttack) {
       if (danger.isEnemy) p.face = sign(danger.x - p.x) || p.face;
@@ -1908,7 +1926,13 @@
     // a punch that is already out cannot be turned into a guard, so the good player does not
     // start one into a wind-up he can see: he waits the quarter second and hits after it
     if (p.punishT > 0) p.punishT -= dt;
-    if (incoming && !mustAttack && !(p.punishT > 0)) { if (tgt) p.face = sign(tgt.x - p.x) || p.face; return; }
+    // he waits only for a blow that can actually arrive before his own punch does. The punch's
+    // wind-up is COMBO[0].wind and the act is 0.07 s, so anything further out than that is a free
+    // hit; a downed man is a free hit whatever else is winding, and a parry's punish window is
+    // exactly the moment this rung exists to take.
+    const freeHit = (seen.e.some(e => !e.dead && e.state === 'down')) || p.punishT > 0;
+    const tooLate = soonest < COMBO[0].wind + COMBO[0].act + this.botLag;
+    if (incoming && !mustAttack && !freeHit && tooLate) { if (tgt) p.face = sign(tgt.x - p.x) || p.face; return; }
 
     const dx = tgt.x - p.x, dz = tgt.z - p.z;
     const reach = COMBO[0].range - 6;
