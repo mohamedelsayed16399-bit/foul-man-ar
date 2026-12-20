@@ -29,7 +29,7 @@
   }
 
   'use strict';
-  const BUILD = 'r27 · 04:45';
+  const BUILD = 'r142 · 00:01';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
