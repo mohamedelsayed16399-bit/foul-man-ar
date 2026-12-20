@@ -89,7 +89,7 @@
   // three men at a time instead of six is the right call for a readable brawl, but it makes the
   // street gentler: fewer bodies means fewer fists. The men who do reach you have to hit like the
   // crowd used to, so the pressure curve comes back without the pile-up. This is the dial.
-  const DMG_MUL = 1.34;
+  const DMG_MUL = 1.22;
   for (const k in ENEMY) {
     ENEMY[k].dmg = Math.round(ENEMY[k].dmg * DMG_MUL);
     if (ENEMY[k].throwDmg) ENEMY[k].throwDmg = Math.round(ENEMY[k].throwDmg * DMG_MUL);
@@ -102,7 +102,7 @@
     // with the thrower there, and 0 of 40 died in wave 2 with him replaced by a fourth thug - the
     // average death wave moved from 2.95 to 4.15. A player has to learn to guard before a man throws
     // at him from outside his reach, and wave 2 is where he is still learning to punch.
-    // qa/target-firstrun.js measures the first run: the thrower is why a masher dies in wave 2.
+    // qa/check-firstrun.js measures the first run: the thrower is why a masher dies in wave 2.
     ['thug', 'thug', 'thug', 'thrower'],
     ['thug', 'dog', 'brute', 'tray', 'thrower', 'thug'],
     ['thug', 'thrower', 'brute', 'dog', 'thug', 'brute', 'thrower'],
@@ -437,10 +437,14 @@
     // and guards early instead of timing it, so he eats chip instead of parrying.
     this.botSkill = opts.botSkill || 'perfect';
     this.botGuard = opts.botGuard == null ? 1 : opts.botGuard;   // share of attacks a 'mid' bot guards
+    // a player who never raises his guard still steps out of the way: the no-guard harness was
+    // walking into every punch and calling it balance. this is the share of attacks he dodges.
+    this.botDodge = opts.botDodge == null ? 0 : opts.botDodge;
     // the bot's own coin, on its own stream: a skill setting must not reshuffle the street,
     // or every guard rate is a different game and the sweep measures the seed, not the player
     this.botRng = FM.mulberry32((this.seed ^ 0x9e3779b9) >>> 0);
     this.botFlip = {};
+    this.botFlipD = {};
     this.botLast = {};
     this.botGuardHold = 0;
     this.botHold = 0;      // how long he has been defending without throwing anything
@@ -499,7 +503,7 @@
       hp: PSTAT.hp, maxHp: PSTAT.hp,
       state: 'idle', t: 0, animT: 0, walkPhase: 0,
       atk: null, chain: 0, bufPunch: 0, bufHeavy: 0,
-      blockHold: false, blockT: 0, parry: 0, guardDelay: 0, hurtLen: 0.3,
+      blockHold: false, blockT: 0, parry: 0, guardDelay: 0, hurtLen: 0.3, counterReady: false,
       weaponT: 0,
       energy: 40, maxEnergy: 100, chargeReady: false, chargeFlash: 0,
       iframes: 0, flash: 0, hurtT: 0,
@@ -884,6 +888,11 @@
     const p = this.player;
     opts = opts || {};
     if (p.dead || p.iframes > 0) return;
+    // Waves 1 and 2 now let a player who has never guarded reach his first upgrade, which made every
+    // player who does guard win more often too: measured on r137 the ladder ran 3/38/53/90 against a
+    // design of 2/37/43/75. The compensation is paid from wave 3 up, where the fight is meant to
+    // bite, and waves 1 and 2 are untouched so the first run stays teachable.
+    if (this.wave >= 3) dmg *= (FM.HARD_W3 || 1);
     const facingAttacker = (fromX - p.x) * p.face > 0;
 
     if (p.state === 'block' && facingAttacker && p.guardDelay <= 0) {
@@ -909,9 +918,18 @@
           this.parryCounter(opts.source, dmg);
         }
         p.punishT = 0.9;   // the parry is not a reward, it is a window: hit him while he is stopped
+        p.counterReady = true;   // and the first blow inside it lands materially harder
         return;
       }
-      const chip = Math.max(1, Math.round(dmg * 0.06));
+      // Chip is the price of guarding, and it is priced by timing: a guard raised just outside the
+      // parry window costs a sliver, a guard held for a second costs half the blow. Flat chip was a
+      // constant that could not tell a player who times his guard from one who holds the button, and
+      // it was small enough that a player on low health could hold block for ever - measured, a bot
+      // at 22 hp blocked a thrower for 125 s and the wave could neither end nor be lost.
+      // FM.LEGACY_CHIP restores the flat 6% for qa/hunt-stall.js's control.
+      const early = Math.max(0, p.blockT - (PSTAT.parryWindow + p.parryBonus));
+      const chipFrac = FM.LEGACY_CHIP ? 0.06 : clamp(0.06 + early * (FM.CHIP_RATE || 1.00), 0.06, 0.55);
+      const chip = Math.max(1, Math.round(dmg * chipFrac));
       // guarding never kills outright - but a player already down to his last point does not become
       // immortal by holding the button. At 1 hp the next guarded blow finishes him: otherwise a
       // player can stand at the wall with block held forever, and the wave can neither end nor be
@@ -1243,7 +1261,18 @@
       const wReach = p.weaponT > 0 ? 16 : 0;
       const wDmg = p.weaponT > 0 ? 1.5 : 1;
       if (dx > -16 && dx < spec.range + wReach + (e.def.low ? 8 : 0) && dz < spec.zt) {
-        this.hitEnemy(e, spec.dmg * wDmg, { kb: spec.kb, knockdown: !!spec.knockdown, hs: spec.hs });
+        // A parry opens the man: the next blow inside that window lands materially harder, once.
+        // This is what makes the risky play the rewarding one - a held block is safe and slow, a
+        // timed parry turns the fight. It is gated on punishT, which only a parry sets; a block
+        // never touches it, so a guarded hit can never become a counter.
+        const counter = p.counterReady && !FM.NO_COUNTER;
+        const mul = counter ? (FM.COUNTER_MUL || 2.8) : 1;
+        this.hitEnemy(e, spec.dmg * wDmg * mul, { kb: spec.kb, knockdown: !!spec.knockdown, hs: spec.hs });
+        if (counter) {
+          p.counterReady = false;         // one counter per parry: it is a window, not a stance
+          this.stats.counters = (this.stats.counters || 0) + 1;
+          this.addText(e.x, feetY(e.z) - (e.def.h || 126) - 20, 'رد', '#9ef7c4', 15, e);
+        }
         any = true;
       }
     }
@@ -1291,12 +1320,17 @@
 
       switch (e.state) {
         case 'enter': {
+          e.t += dt;
           const target = dxp > 0 ? ARENA_L + 40 : ARENA_R - 40;
           const dir = sign(target - e.x);
           e.x += dir * e.def.spd * 1.15 * dt;
           e.face = dir;
           e.walkPhase += dt * 9;
-          if ((dir > 0 && e.x >= target) || (dir < 0 && e.x <= target)) { e.state = 'chase'; e.t = 0; }
+          // and a man who cannot reach the mark - blocked, shoved, or spawned past it - joins the
+          // fight anyway rather than walking at it forever. A wave may never depend on a walk-in
+          // arriving somewhere exact.
+          const arrived = (dir > 0 && e.x >= target) || (dir < 0 && e.x <= target);
+          if (arrived || (e.t > 2.5 && !FM.LEGACY_ENTER)) { e.state = 'chase'; e.t = 0; }
           break;
         }
         case 'chase': {
@@ -1475,8 +1509,13 @@
     // with several heads. The gap is about a body's width, so shoulders can touch and silhouettes
     // cannot merge. A man mid-swing, stunned or on the floor is left alone: shoving him would move
     // the hitbox his swing was aimed with, and his punch would whiff for no visible reason.
+    // 'enter' is in this list because two men walking to the same point push each other apart by
+    // exactly the amount they walk, which is a deadlock, not a crowd: measured on seed 4242 with two
+    // thugs entering from the left, they sat 44 px apart - one body width - for 130 s, never reached
+    // the target, never left 'enter', and the wave could not end. A man walking in is not a man to
+    // be shoved; the separation picks them up again the moment they are chasing.
     const STUCK = f => f.dead || f.state === 'dying' || f.state === 'down' || f.state === 'wind'
-      || f.state === 'act' || f.state === 'stun';
+      || f.state === 'act' || f.state === 'stun' || (f.state === 'enter' && !FM.LEGACY_ENTER);
     for (let i = 0; i < this.enemies.length; i++) {
       const a = this.enemies[i];
       if (STUCK(a)) continue;
@@ -1701,13 +1740,20 @@
         if (!q.done && this.waveTimer >= q.delay) {
           q.done = true;
           const en = makeEnemy(q.type, this.wave, this.rng);
-          // The thrower is the one enemy a player who has not learned to guard cannot answer: he
-          // throws from outside the player's reach. Measured on r133 with a bot that taps punch and
-          // walks at the nearest man but never guards, 22 of 40 runs died in wave 2. Removing him
-          // from wave 2 fixed that and stalled the fight instead (a wave that ran 331 s), so he
-          // stays and his first appearance is softened: half damage and a tell 50% longer, which is
-          // the wave where the player is still learning to punch, not to guard.
-          // qa/target-firstrun.js is the target this wave is measured against.
+          // The thrower's slipper is what ends a first run: measured on r133, a player who taps punch
+          // and walks at the nearest man but never guards loses his last 8 hp to the slipper in wave 2
+          // and never sees a second upgrade. He stands outside the player's reach, and no number
+          // reaches that - halving his damage and lengthening his tell changed nothing. So in wave 2
+          // he does not throw at all: he closes and fights with his hands, and the throw arrives in
+          // wave 3, after the line about the second man has taught the player to guard.
+          // FM.LEGACY_WAVE2 gives the r133 thrower back for qa/check-firstrun.js's control.
+          if (this.wave === 2 && !this.endless && q.type === 'thrower' && !FM.LEGACY_WAVE2) {
+            en.def = Object.assign({}, en.def, { ranged: false, throwCd: 1e9, range: 36 });
+          }
+          // Measured on r142, same 40 seeds: 0 of 40 die in wave 2 and the average death wave is
+          // 3.83. What is NOT true is that softening his numbers did anything - halving his damage
+          // and lengthening his tell left the deaths byte-identical, because his danger is where he
+          // stands, not how hard he hits. qa/check-firstrun.js holds both halves.
           this.spawnN = (this.spawnN || 0) + 1;
           en.side = (this.spawnN % 2 === 1) ? -1 : 1;
           // a shirt off the same rack: four thugs in identical clothes read as one man copied, and
@@ -1766,13 +1812,16 @@
 
     // 2) is something about to land, judged on the delayed picture
     const mid = this.botSkill === 'mid';
-    let danger = null, incoming = false;
+    let danger = null, incoming = false, dodgeAt = null;
     if (this.botGuardHold > 0) this.botGuardHold -= dt;
     for (let i = 0; i < seen.e.length; i++) {
       const e = seen.e[i];
       if (mid) {
         // one coin per attack, not per frame: he commits before he knows how it lands
-        if (e.state === 'wind' && this.botLast[i] !== 'wind') this.botFlip[i] = this.botRng() < this.botGuard;
+        if (e.state === 'wind' && this.botLast[i] !== 'wind') {
+          this.botFlip[i] = this.botRng() < this.botGuard;
+          this.botFlipD[i] = this.botDodge > 0 && this.botRng() < this.botDodge;
+        }
         this.botLast[i] = e.state;
       }
       if (e.dead) continue;
@@ -1782,7 +1831,12 @@
       const dx = Math.abs(e.x - p.x), dz = Math.abs(e.z - p.z);
       if (dz > 0.22 || dx > e.range + 34) continue;
       if (mid) {
-        if (!this.botFlip[i]) continue;                 // this one he decided to eat
+        if (!this.botFlip[i]) {
+          // he is not guarding this one; if he chose to move, that is a dodge, not a free hit
+          const soon = e.state === 'act' || (e.state === 'wind' && e.wind && (e.wind - e.t) < PSTAT.dodgeTime + 0.04 + this.botLag);
+          if (this.botFlipD[i] && soon && dx < e.range + 26 && dz < 0.22) { dodgeAt = e; break; }
+          continue;                                     // this one he decided to eat
+        }
         if (e.state === 'wind' || e.state === 'act') { danger = e; break; }   // guard up early, no timing
         continue;
       }
@@ -1801,6 +1855,8 @@
         if (Math.abs(pr.x - p.x) < 64 && Math.abs(pr.z - p.z) < 0.2) { danger = pr; break; }
       }
     }
+    // the no-guard player steps out of what he decided not to block
+    if (dodgeAt) { if (this.tryDodge(sign(p.x - dodgeAt.x) || 1, 0)) return; }
     // the slam is telegraphed for 0.85s and hits for 20: a good player steps out of it, he does
     // not guard it. the dodge is the same call the scripted input channel makes
     if (!mid && danger && danger.isEnemy && danger.wind >= 0.7 && (danger.wind - danger.t) < 0.34) {
