@@ -924,6 +924,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     // design of 2/37/43/75. The compensation is paid from wave 3 up, where the fight is meant to
     // bite, and waves 1 and 2 are untouched so the first run stays teachable.
     if (this.wave >= 3) dmg *= (FM.HARD_W3 || 1);
+    // and waves 1 and 2 cost less of it. Measured on r146: a first-time player tapping punch died in
+    // wave 1 after 16 s with one kill and 466 points, and the masher rung reached wave 3 in fewer
+    // than half its attempts. The first two waves are where a player learns that the button works;
+    // the health stays where it is so a punch still lands like a punch, and the price of being hit
+    // goes down instead. FM.SOFT_W12 = 1 restores the old street.
+    else dmg *= (FM.SOFT_W12 == null ? 0.6 : FM.SOFT_W12);
     const facingAttacker = (fromX - p.x) * p.face > 0;
 
     if (p.state === 'block' && facingAttacker && p.guardDelay <= 0) {
@@ -5052,7 +5058,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r146 · 10:42';
+  const BUILD = 'r147 · 10:45';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
