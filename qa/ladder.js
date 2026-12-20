@@ -1,5 +1,6 @@
 /* The ladder: four players, one table.
    masher    - punches, never moves, never guards (sim-waves.js mash)
+   guard     - guards every attack a real reaction ahead of it, never times a parry
    noguard   - moves and fights well, never guards
    mid       - moves and fights well, guards half the attacks, guards early (chip, no parry)
    perfect   - moves and fights well, guards so the block lands inside the parry window
@@ -43,6 +44,10 @@ const rows = [
   ['masher', masher()],
   ['noguard', campaign({ botSkill: 'mid', botGuard: 0 })],
   ['mid', campaign({ botSkill: 'mid', botGuard: 0.5 })],
+  // the player who guards correctly without timing a parry: the guard goes up a real reaction
+  // before the blow (0.34 s), not on the first frame of the wind-up. Measured on r147 over 120
+  // seeds: random 47%, guards early 50%, guards right 59%, parry 71%.
+  ['guard', campaign({ botSkill: 'perfect', botGuardLead: 0.34 })],
   ['perfect', campaign({ botSkill: 'perfect' })]
 ];
 console.log('player   | wins  | hp end | hits | parries | died at');
