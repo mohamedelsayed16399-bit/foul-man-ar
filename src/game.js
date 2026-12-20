@@ -440,6 +440,8 @@
     // a player who never raises his guard still steps out of the way: the no-guard harness was
     // walking into every punch and calling it balance. this is the share of attacks he dodges.
     this.botDodge = opts.botDodge == null ? 0 : opts.botDodge;
+    // seconds before the blow lands that this player raises his guard; null = the parry timing
+    this.botGuardLead = opts.botGuardLead == null ? null : opts.botGuardLead;
     // the bot's own coin, on its own stream: a skill setting must not reshuffle the street,
     // or every guard rate is a different game and the sweep measures the seed, not the player
     this.botRng = FM.mulberry32((this.seed ^ 0x9e3779b9) >>> 0);
@@ -1889,7 +1891,12 @@
         // lands. the picture is botLag old, so the threshold carries that delay: without it the
         // guard goes up a frame before the hit and parries by luck, not by timing
         const left = e.wind - e.t;
-        if (left < PSTAT.parryWindow + p.parryBonus - 0.01 + this.botLag) { danger = e; break; }
+        // how far ahead of the blow the guard goes up. The default is just inside the parry window,
+        // which is the player who times it. A player who guards correctly but does not parry raises
+        // it a little earlier - a real reaction, not a guess - and eats a small chip instead of a
+        // parry. That is the arm this parameter exists to measure.
+        const lead = this.botGuardLead == null ? PSTAT.parryWindow + p.parryBonus - 0.01 : this.botGuardLead;
+        if (left < lead + this.botLag) { danger = e; break; }
       }
     }
     if (!danger) {
