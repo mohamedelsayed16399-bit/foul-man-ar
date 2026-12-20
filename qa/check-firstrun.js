@@ -1,14 +1,35 @@
 /* The first run has to survive long enough to teach something.
 
    The player's first run is the one where he is learning that punching works, and he will spend it
-   tapping punch and walking at whatever is nearest, with no guard and no dodge. Measured on r133 with
-   exactly that bot, 22 of 40 runs died in wave 2 and never saw a second upgrade screen - the wave
-   ended with a thrower, a man who throws from outside the player's reach, which is the one thing a
-   player who has not learned to guard cannot answer.
+   tapping punch and walking at whatever is nearest, with no guard and no dodge.
 
-   The fix is the line-up, not the numbers: wave 2 is four thugs now, and the thrower keeps his place
-   from wave 3 on. Damage softening was measured first and changed nothing at all (identical results
-   at 1.0, 0.6 and 0.3 multipliers once the line-up was right), so it was not shipped.
+   Measured on r133 with exactly that bot: 22 of 40 runs died in wave 2 and never saw a second
+   upgrade screen. The wave ended with a thrower, a man who throws from outside the player's reach,
+   which is the one thing a player who has not learned to guard cannot answer.
+
+   Measured again on r142, same 40 seeds, with the wave-2 thrower closing and fighting with his
+   hands: 0 of 40 die in wave 2, deaths by wave {3:18, 4:16, 5:1, 6:5}, average death wave 3.83,
+   40 of 40 reach an upgrade screen. Waves 1 and 2 cost the masher 3.4 hp and 5.6 hp - they are the
+   teaching waves - and the wall is wave 3 (84.8 hp) and wave 4 (120.0 hp). That is the shape the
+   target asked for: the wall moved off the first minute, and a player who never guards still does
+   not cruise through the campaign.
+
+   What was measured trying to meet it, on r133, with the bot in this file:
+     - removing the wave-2 thrower (4 thugs instead): 0 of 40 died in wave 2, average death wave
+       4.15 - and the fight stalled instead: the stall check went red with a wave that ran 331 s.
+     - 3 thugs in wave 2: no wave-2 deaths, average 4.03, and the stall check passes at 109.3 s
+       against a 120 s cap - three seconds of margin is not a fix, it is a coin flip.
+     - nerfing the thrower's numbers for wave 2 (damage x0.5, throw damage x0.4, tell x1.6):
+       byte-identical results, 22 of 40 still died in wave 2. His danger is his behaviour - he
+       stands outside the player's reach - not his damage, so numbers cannot reach it.
+   What shipped (r137): in wave 2 he does not throw at all and his reach is a fist's, not a throw's
+   (ranged off, throwCd parked, range 230 -> 36). A speed increase was tried with it and stalled a
+   wave at 305 s; speed was the trigger, reach was not, so reach is what shipped.
+
+   ONE FILE (r143). This check used to exist twice: here and in qa/target-firstrun.js, with the same
+   bot, the same 40 seeds and the same thresholds, differing only in the header - one a gate the
+   runner ran, the other a target it did not, both printing the same numbers. The target file is
+   gone, and qa/check-gates.py fails if a second copy of any gate appears under another name.
 
    Asserts, over 40 seeds with the no-guard bot:
      - every run reaches the upgrade screen at least once;
@@ -16,25 +37,8 @@
      - the average death wave is between 3 and 6: the wall is wave 3 or later, and a player who never
        guards still does not cruise past the campaign.
 
-   Control (--legacy, FM.LEGACY_WAVE2) puts the thrower back in wave 2 and must fail.
-
-   THIS IS A GATE NOW, not a target: it went red on r133 and it goes green on r137, where the wave-2
-   thrower closes and fights with his hands instead of throwing the slipper from outside the player's
-   reach.
-
-   What was measured trying to meet it, on r133, with the bot in this file:
-     - removing the wave-2 thrower (4 thugs instead): 0 of 40 died in wave 2, average death wave
-       4.15 - and the fight stalled instead: qa/check-stall.js went red with a wave that ran 331 s.
-     - 3 thugs in wave 2: no wave-2 deaths, average 4.03, and the stall check passes at 109.3 s
-       against a 120 s cap - three seconds of margin is not a fix, it is a coin flip.
-     - nerfing the thrower's numbers for wave 2 (damage x0.5, throw damage x0.4, tell x1.6):
-       byte-identical results, 22 of 40 still died in wave 2. His danger is his behaviour - he
-       stands outside the player's reach - not his damage, so numbers cannot reach it.
-   What shipped (r137): in wave 2 he does not throw at all and his reach is a fist's, not a throw's
-   (ranged off, throwCd parked, range 230 -> 36). Wave-2 deaths 22/40 -> 0/40, average death wave
-   2.95 -> 4.17, upgrade screen reached 40/40 before and after, and the stall check stays green at
-   109.7 s. A speed increase was tried with it and stalled a wave at 305 s; speed was the trigger,
-   reach was not, so reach is what shipped.
+   Control (--legacy, FM.LEGACY_WAVE2) puts the thrower's slipper back in wave 2 and must fail:
+   measured on r142 it gives 14 of 40 deaths in wave 2, 92% of that damage from the thrown slipper.
 
    Run: node check-firstrun.js            exit 0 = the first run reaches the first upgrade
         node check-firstrun.js --legacy   the r133 thrower, which must fail */

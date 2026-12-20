@@ -22,15 +22,23 @@ done
 #   exit !0 the control arm exits non-zero on purpose, the way check-pause-quit.js --legacy does
 # Entries below say which they are. check-perf.py has no control arm at all: it measures a budget,
 # it does not assert a fix, so it is not in this list.
-for pair in "0 qa/check-endless.js --flat" "0 qa/check-general.js --nocharge" "0 qa/check-hero.js --nomarker" \
+# r143: three entries pointed at files that are not in the tree (check-endless.js, check-hero.js,
+# check-midbot.js). node exited 1 for a missing file, the runner read that as a broken control, and
+# run-all.sh had been red on every run for rounds. A runner that names a gate nobody can run is the
+# same defect as a gate that cannot fail: the list now only names what exists, and the gates the
+# notes promise but the tree does not have are written down in NOTES.md instead.
+for pair in "0 qa/check-general.js --nocharge" \
             "1 qa/check-haptic.js --nobuzz" "1 qa/check-shield.js --noshield" "1 qa/check-weapon.js --noweapon" \
             "1 qa/check-hints.js --nohint" "1 qa/check-layout.js --tight" \
             "1 qa/check-pause-quit.js --legacy" "1 qa/check-latch.js --legacy" \
             "0 qa/check-opening.js --noswing" "0 qa/check-opening.js --burst" \
-            "1 qa/check-botlag.js --sharpeyes" "0 qa/check-secondhint.js --nohint" "0 qa/check-proj.js --nodraw" "1 qa/check-layout.js --moved" "1 qa/check-proj.js --moved" "0 qa/check-firstrun.js --legacy" "1 qa/hunt-stall.js --legacy" "0 qa/check-midbot.js --noguard"; do
+            "1 qa/check-botlag.js --sharpeyes" "0 qa/check-secondhint.js --nohint" "0 qa/check-proj.js --nodraw" "1 qa/check-layout.js --moved" "1 qa/check-proj.js --moved" "0 qa/check-firstrun.js --legacy" "1 qa/hunt-stall.js --legacy" "0 qa/check-stall.js --legacy" "0 qa/check-build.py --drift" "0 qa/check-gates.py --dupe"; do
   want=${pair%% *}
   set -- ${pair#* }
-  node "$1" "$2" >/dev/null 2>&1
+  case "$1" in
+    *.py) python3 "$1" "$2" >/dev/null 2>&1 ;;
+    *)    node "$1" "$2" >/dev/null 2>&1 ;;
+  esac
   got=$?
   if { [ "$want" = 0 ] && [ "$got" = 0 ]; } || { [ "$want" = 1 ] && [ "$got" != 0 ]; }; then
     echo "CONTROL-OK $1 $2"

@@ -11,6 +11,8 @@ nothing, so the controls are part of the suite, not an extra.
 
     check-*.js     engine and rendering checks, node, no browser needed
     check-*.py     checks that need a headless Chrome (pixels, fonts, audio, timing)
+    check-build.py the tree still builds the file being served (no browser, no node)
+    check-gates.py no two gates check the same ground (no browser, no node)
     ladder.js      four simulated players on forty seeds: the balance table
     general-measure.js   the wave-8 boss, measured (arrival, hits, win rate)
     boss-measure.js      the wave-6 boss, measured the same way
