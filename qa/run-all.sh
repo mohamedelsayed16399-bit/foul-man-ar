@@ -36,7 +36,7 @@ echo "--- gates (each must pass on its own) ---"
 for f in qa/check-*.js qa/check-*.py; do
   [ -f "$f" ] || continue
   run_gate "$f"; got=$?
-  if did_not_run "$TMP"; then
+  if [ "$got" = 2 ] || did_not_run "$TMP"; then
     echo "DID-NOT-RUN $f (exit $got) — $(tail -1 "$TMP" | cut -c1-120)"; didnot=1
   elif [ "$got" = 0 ]; then echo "PASS $f"
   else echo "FAIL $f (exit $got) — $(tail -1 "$TMP" | cut -c1-120)"; fail=1
@@ -48,7 +48,7 @@ echo "--- controls (each of these must FAIL, and the script says so itself) ---"
 while read -r want f flag; do
   [ -n "${f:-}" ] || continue
   run_gate "$f" "$flag"; got=$?
-  if did_not_run "$TMP"; then
+  if [ "$got" = 2 ] || did_not_run "$TMP"; then
     echo "CONTROL-DID-NOT-RUN $f $flag (exit $got) — the gate never started: $(tail -1 "$TMP" | cut -c1-110)"; didnot=1
   elif { [ "$want" = 0 ] && [ "$got" = 0 ]; } || { [ "$want" = 1 ] && [ "$got" != 0 ]; }; then
     echo "CONTROL-OK $f $flag"
