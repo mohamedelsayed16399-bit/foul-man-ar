@@ -55,7 +55,46 @@ often as the rung that guards early and eats chip. The parry reward (r90 counter
 not showing up in wins. That is a balance round of its own, and its floor has to come from a measured
 distribution over 120 seeds, not from the number in the table.
 
+## r144 / r145: a held button that was dead, and controls sitting in the gesture band
+
+**r144.** A phone player holds the punch button; the punch was edge-triggered, so holding gave one
+chain and then nothing. Measured: holding the button gave **3 hits and 0 kills across ten 60 s
+runs**; tapping gave 1640 hits and 379 kills across twenty. That is why a real first run ended on
+«قتلت 0» with 208 points. A held button now swings again at the chain's own recovery - holding and
+tapping measure **identically** (773 hits, 173 kills, 84,289 points on the same ten seeds), so the
+holder is not stronger than the tapper, he is the same player.
+
+Two more from the same round: the title screen's fourth control card sat 7 px above the footer line
+and the build stamp sat on the footer (footer 771..784, stamp 781..794 at 360x800), so the stamp
+moved into the canvas and the legend moved up - `qa/check-title.py` measures the gap at both sizes
+and fails if the stamp goes back into the footer band. And the wave gap went 0.55 -> 0.35 s, because
+a player who now clears a wave quickly was standing in 1.45 s of empty street often enough for
+`check-opening.js` to break its ceiling (12.1% empty, now 5.9-8.2%).
+
+**r145.** The controls were inside Android's gesture band: the joystick's left edge was 20 px from
+the side and 32 px from the bottom, the block button's bottom 42 px, the pause target 30x30. They
+now clear 32 px at the sides and above, 48 px at the bottom, and every target is at least 44x44 -
+`qa/check-buttons.py`, with a control that puts the old positions back. The pause button took three
+placements to find a home: the top-right corner is occupied by the score, the wave block and the boss
+bar, and the tray hint strip runs under them, so the strip was shortened to 252 px and the pause sits
+at (306, 196). `FM.buttons` publishes every button's rect in design pixels for every screen, so a
+distance or safe-area gate has something to read.
+
+**The bot is a measurement, not the game.** The perfect rung won 43% because it guarded every
+wind-up and never took its own openings; with a policy that attacks when no blow can land in time
+and takes a downed man, it wins **81/120 (68%)** against mid 64/120 and no-guard 56/120. Ordering
+perfect > mid > no-guard for the first time. No game number was changed to move it.
+
 ## Gates the notes above promise that the tree does not have
+
+`check-soak.js` (every pool bounded over 30 minutes) and `check-hero.js` (the hero marker) do not
+exist in this tree and their claims are measured by nothing. `check-endless.js` was written for r145
+and withdrawn the same hour: the endless ladder has no hook to cap it, so the gate could not be made
+to fail, and a gate that cannot fail is decoration. **`check-midbot.js` does exist now** - 120 seeds,
+the middle rung's win rate against a 35% floor, standard error printed beside it, and a masher
+control that wins 1% and must fall under.
+
+Until the two missing ones are built, do not read the checks table as a list of what is enforced.
 
 `check-midbot.js`, `check-endless.js`, `check-soak.js`, `check-hero.js`. Their claims (the middle rung's
 win floor, endless never running dry, every pool staying bounded over 30 minutes, the hero marker) are
