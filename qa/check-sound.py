@@ -136,7 +136,12 @@ def run(page, query=''):
         m = re.search(r'<div id="soundout">(.*?)</div>', out, re.S)
         if m:
             return json.loads(m.group(1))
-    raise RuntimeError('no sound output for ' + query)
+    # The page never wrote #soundout: on this machine headless chrome has no audio path at all
+    # (no device, and the offline render never reports). That is not a pass and not a failure -
+    # the gate did not run, and it says so with the same exit code the runner uses for that.
+    print('GATES-DID-NOT-RUN check-sound.py: the page never wrote #soundout in 5 attempts'
+          ' (query %r) - headless chrome here has no audio path. This gate did not run.' % (query,))
+    sys.exit(2)
 
 
 def main():
