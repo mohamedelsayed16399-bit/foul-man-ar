@@ -343,16 +343,9 @@
       };
     }
   };
-  (function footer() {
-    const d = document.createElement('div');
-    d.textContent = BUILD;
-    // bottom-left, not centred: the canvas draws its own footer line across the middle of the
-    // last row, and a centred stamp collided with it as soon as the canvas was scaled down
-    d.style.cssText = 'position:fixed;bottom:6px;left:6px;' +
-      'font:700 13px/1 Cairo,system-ui,sans-serif;color:rgba(255,226,190,0.78);' +
-      'letter-spacing:0.04em;pointer-events:none;z-index:5;direction:ltr';
-    document.body.appendChild(d);
-  })();
+  // the build stamp is painted on the title canvas (render.js), so it shares one layout with the
+  // footer line instead of sitting in the viewport's bottom band on top of it.
+  window.BUILD = BUILD;
 
   function begin() {
     if (demo) startRun();

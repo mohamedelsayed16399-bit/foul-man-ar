@@ -598,7 +598,11 @@
     this.wave++;
     // both numbers are fields, not literals: check-opening.js flips them back to the old
     // 1.1 s / 0.35 s and the check must fail. A check that cannot be made to fail proves nothing.
-    if (this.clearDelay === undefined) this.clearDelay = 0.55;
+    // 0.35, not 0.55: with a working punch button a player clears a wave faster, and the 0.55 s
+    // clear plus the next wave's 0.35 s lead is 0.90 s of empty street he now sees more often.
+    // qa/check-opening.js went red on the share of the first 30 s with no live enemy (12.1% over an
+    // 11% ceiling) with maxGap still inside its bound - the player was waiting, not idle.
+    if (this.clearDelay === undefined) this.clearDelay = 0.35;
     if (this.spawnLead === undefined) this.spawnLead = 0.12;
     if (this.wave > this.bestWave) this.bestWave = this.wave;
     this.spawnN = 0;
@@ -871,7 +875,7 @@
   // energy economy, or guarding becomes the best way to build a finisher.
   Engine.prototype.parryCounter = function (src, dmg) {
     if (!src || src.dead) return 0;
-    const d = Math.max(6, Math.round(dmg * 2.5));
+    const d = Math.max(6, Math.round(dmg * (FM.COUNTER_DMG || 3.5)));
     src.hp -= d;
     src.flash = 0.16;
     this.stats.dmgDealt += d;
@@ -909,7 +913,12 @@
         Sfx.parry();
         if (opts.source) {
           const wasSlam = !!(opts.source.atk && opts.source.atk.spec && opts.source.atk.spec.slam);
-          opts.source.state = 'stun'; opts.source.t = wasSlam ? -0.9 : 0;   // a parried slam is the opening
+          // a parried man goes down, he does not merely stop. Measured on r143: the parry tier won
+          // 47 of 120 campaigns, the same as the tier that guards early and eats chip, because a
+          // stun buys the player a second of safety and costs him the punch he would have thrown -
+          // the wave got no shorter. A parry has to take something off the street: he is on the
+          // floor, out of the fight for the get-up, and open to the counter below.
+          opts.source.state = 'down'; opts.source.t = wasSlam ? -0.9 : 0;   // a parried slam is the opening
           opts.source.atk = null; opts.source.token = false;
           // the parry throws the blow back. Without this a perfect parry only *delays* the attacker:
           // it stuns him for a second, he gets up, and the wave is no shorter than before - so the
@@ -919,6 +928,12 @@
         }
         p.punishT = 0.9;   // the parry is not a reward, it is a window: hit him while he is stopped
         p.counterReady = true;   // and the first blow inside it lands materially harder
+        // and the window is taken, not offered: the man who parried swings at the man he stopped.
+        // Measured on r143, the parry tier won the same 47 of 120 as the tier that guards early and
+        // eats chip, because every parry cost the player the punch he would have thrown. A parry
+        // that leaves the initiative with the player is a parry worth learning; one that only stops
+        // a blow is a longer way of losing.
+        if (!FM.NO_PARRY_SWING && opts.source) { p.face = sign(opts.source.x - p.x) || p.face; p.bufPunch = PSTAT.buf; }
         return;
       }
       // Chip is the price of guarding, and it is priced by timing: a guard raised just outside the
@@ -1152,6 +1167,10 @@
     if (p.bufHeavy > 0) p.bufHeavy = Math.max(0, p.bufHeavy - dt);
     if (punchPressed) p.bufPunch = PSTAT.buf;
     if (heavyPressed) p.bufHeavy = PSTAT.buf;
+    // a button that is still down is a button that still wants to hit. without this a held punch
+    // died at the first interruption - a hurt, a block, the end of a chain - and never came back
+    // until the player lifted and pressed again: the light stayed on and the man stood still.
+    if (inp.punch && (p.state === 'idle' || p.state === 'walk')) p.bufPunch = PSTAT.buf;
 
     if (p.state === 'hurt') {
       p.t += dt;
@@ -1219,6 +1238,15 @@
         }
         if (a.t >= a.spec.rec) {
           p.state = 'idle'; p.chain = 0; p.atk = null;
+          // a held punch keeps swinging. the chain above already continues while the button is
+          // down, but it stops at the last link: the player holds the button, watches one full
+          // four-hit chain land, and then stands there with the button lit and nothing happening.
+          // measured on the touch path (boot.js sets punch and a single tap on pointerdown): holding
+          // the button gave 3 hits and 0 kills across ten 60 s runs, tapping gave 1640 hits and 379
+          // kills across twenty. The button is the only punch control a phone player has, and it
+          // cannot be dead while it is held. The cadence is the chain's own recovery, so a tapper
+          // and a holder throw at the same rate.
+          if (inp.punch) p.bufPunch = PSTAT.buf;
         }
       }
       this.prev.punch = inp.punch; this.prev.heavy = inp.heavy; this.prev.block = inp.block;

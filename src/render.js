@@ -2745,7 +2745,10 @@
     // the legend is the only thing a new player has to read before the first punch, so it gets a
     // solid plate and a line at 13/600: 11/400 on 5% white over a red wall is decoration, and the
     // player walks into the fight not knowing how to hit. measured in check-legend-contrast.
-    let y = 560;
+    // 548, not 560: the fourth card used to end 7px above the footer line, which is inside the
+    // noise of the two font boxes and read as a card cut in half. The gap is now 29px of design
+    // space, and qa/check-title.py measures it rather than trusting the number in this comment.
+    let y = 548;
     for (const r of rows) {
       ctx.fillStyle = '#1a0f14';
       rr(ctx, 22, y, 316, 44, 12); ctx.fill();
@@ -2755,6 +2758,13 @@
       y += 50;
     }
     txt(ctx, 'مجاني · من غير إعلانات · بيشتغل من غير نت', 180, 770, { size: 13, weight: 700, color: 'rgba(255,226,190,0.86)' });
+    // the build stamp is painted here, in the canvas, not laid out by the page. As a fixed DOM
+    // element it lived in the viewport's bottom band while the footer lived in the canvas's, and the
+    // two collided at 360x800 (footer 771..784, stamp 781..794). One layout cannot collide with
+    // itself, and a stamp drawn in design space is inside the canvas at every size by construction.
+    if (typeof window !== 'undefined' && window.BUILD) {
+      txt(ctx, window.BUILD, 346, 20, { size: 13, weight: 700, color: 'rgba(255,226,190,0.62)', align: 'right' });
+    }
     ctx.restore();
   };
 
