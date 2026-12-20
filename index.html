@@ -129,7 +129,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     // with the thrower there, and 0 of 40 died in wave 2 with him replaced by a fourth thug - the
     // average death wave moved from 2.95 to 4.15. A player has to learn to guard before a man throws
     // at him from outside his reach, and wave 2 is where he is still learning to punch.
-    // qa/target-firstrun.js measures the first run: the thrower is why a masher dies in wave 2.
+    // qa/check-firstrun.js measures the first run: the thrower is why a masher dies in wave 2.
     ['thug', 'thug', 'thug', 'thrower'],
     ['thug', 'dog', 'brute', 'tray', 'thrower', 'thug'],
     ['thug', 'thrower', 'brute', 'dog', 'thug', 'brute', 'thrower'],
@@ -1773,17 +1773,14 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
           // reaches that - halving his damage and lengthening his tell changed nothing. So in wave 2
           // he does not throw at all: he closes and fights with his hands, and the throw arrives in
           // wave 3, after the line about the second man has taught the player to guard.
-          // FM.LEGACY_WAVE2 gives the r133 thrower back for qa/target-firstrun.js's control.
+          // FM.LEGACY_WAVE2 gives the r133 thrower back for qa/check-firstrun.js's control.
           if (this.wave === 2 && !this.endless && q.type === 'thrower' && !FM.LEGACY_WAVE2) {
             en.def = Object.assign({}, en.def, { ranged: false, throwCd: 1e9, range: 36 });
           }
-          // The thrower is the one enemy a player who has not learned to guard cannot answer: he
-          // throws from outside the player's reach. Measured on r133 with a bot that taps punch and
-          // walks at the nearest man but never guards, 22 of 40 runs died in wave 2. Removing him
-          // from wave 2 fixed that and stalled the fight instead (a wave that ran 331 s), so he
-          // stays and his first appearance is softened: half damage and a tell 50% longer, which is
-          // the wave where the player is still learning to punch, not to guard.
-          // qa/target-firstrun.js is the target this wave is measured against.
+          // Measured on r142, same 40 seeds: 0 of 40 die in wave 2 and the average death wave is
+          // 3.83. What is NOT true is that softening his numbers did anything - halving his damage
+          // and lengthening his tell left the deaths byte-identical, because his danger is where he
+          // stands, not how hard he hits. qa/check-firstrun.js holds both halves.
           this.spawnN = (this.spawnN || 0) + 1;
           en.side = (this.spawnN % 2 === 1) ? -1 : 1;
           // a shirt off the same rack: four thugs in identical clothes read as one man copied, and
@@ -4963,7 +4960,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r142 · 00:01';
+  const BUILD = 'r143 · 03:41';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
