@@ -85,6 +85,21 @@ wind-up and never took its own openings; with a policy that attacks when no blow
 and takes a downed man, it wins **81/120 (68%)** against mid 64/120 and no-guard 56/120. Ordering
 perfect > mid > no-guard for the first time. No game number was changed to move it.
 
+## A human rung, and the wave-1 death that was the old build
+
+`qa/ladder.js` now carries a fifth player beside the masher: **`human`** - at most four taps a second,
+15% of them landing on nothing, a 200-300 ms pause the first time he looks at a new man, and the odd
+50-100 ms hitch. He does not move and does not guard. Measured over 120 seeds: **0/120 wins, average
+wave 3.50, zero wave-1 deaths, wave 3 reached in 120/120** - so the rung still does not reproduce the
+wave-1 death a real first-time player reported (16 s, one kill, 466 points).
+
+The rung did not need to. Holding the punch button through a whole run on the pre-r144 code - the
+code a phone with a cached page was still running - gives **12 of 12 runs dying in wave 1, average
+score 10, zero kills, 24 s**. On r147 the same held button gives **average wave 3.67, 7,513 points,
+16 kills, zero wave-1 deaths**. The player was holding a button that had been fixed that morning and
+had not reached him yet. **Before tuning a number to explain a player's bad run, check which build he
+was playing.**
+
 ## Gates the notes above promise that the tree does not have
 
 `check-soak.js` (every pool bounded over 30 minutes) and `check-hero.js` (the hero marker) do not
