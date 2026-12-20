@@ -42,18 +42,18 @@ What r143 changes:
   not in the tree (`check-endless.js`, `check-hero.js`, `check-midbot.js`), so `node` exited 1 for a
   missing file and the runner was red on every run for rounds.
 
-## The ladder table above is stale, and the top rung has lost its edge
+## The parry tier fell to the middle rung on r142, and came back on r148
 
-`node qa/ladder.js 120` on the r142 source: masher **1/120** (average wave 3.61), noguard **25/120**
-(21%), mid **47/120** (39%), perfect **47/120** (39%). The table further up says perfect 83% and mid 31%,
-and the r90 note says perfect 30/40. On 120 seeds the standard error is about 4.5 points, so 39% against
-83% is not sampling.
+`node qa/ladder.js 120` on the r142 source: masher 1/120, noguard 25/120 (21%), mid 47/120 (39%),
+perfect 47/120 (39%) - the rung that times its parry winning exactly as often as the rung that guards
+early and eats chip. The table this section replaced said 83% (r85) and the r90 note said 30/40, so
+the fall was real and it was not sampling.
 
-Two things follow, and neither is fixed here: the table needs re-measuring before anyone quotes it, and
-**a perfect guard no longer beats a half-hearted one** - the rung that times its parry wins exactly as
-often as the rung that guards early and eats chip. The parry reward (r90 counter, r138 punish window) is
-not showing up in wins. That is a balance round of its own, and its floor has to come from a measured
-distribution over 120 seeds, not from the number in the table.
+It was the bot, not the game. The perfect rung guarded every wind-up and never took its own opening:
+10.2 hits a campaign against 18.1 for the rung that never guards. With a policy that attacks when no
+blow can land in time and takes a downed man (r145), plus a parry that puts the attacker on the floor
+and hands the player the swing (r144), the same rung reads **85/120 (71%)** on r148 against mid 50%.
+The lesson is the one in the heading above: a bot that does not use a mechanic cannot measure it.
 
 ## r144 / r145: a held button that was dead, and controls sitting in the gesture band
 
@@ -207,12 +207,21 @@ per-wave damage as a survivor's average - the runs that die early never reach th
 
 Four rungs, measured on the same 40 seeds (campaign, six waves). `node ladder.js 40` prints this:
 
-| rung | what it is | wins | hp at the end |
+**A number without a build is a number that lies a week later.** The table this section used to
+carry (perfect 83%, mid 31%, never-guard 25%, masher 0/40) was measured on r85. On **r148** the same
+rungs read 71%, 50%, 47%, and the masher 1/120. Nothing was wrong with the r85 number; it was about a
+different game, and by r143 the parry tier had fallen to the same 47/120 as the tier that guards
+early - which is how a stale figure gets read as a live defect. Measure again before quoting, and
+write the build beside the number.
+
+| rung (r148, 120 seeds) | what it is | wins | hp at the end |
 |------|------------|------|----------------|
-| perfect | guards so the block lands inside the parry window | 83% | 42% |
-| mid (`botSkill:'mid'`, `botGuard:0.5`) | guards half the attacks, guards early, eats chip | 31% | 14% |
-| never guards (`botGuard:0`) | same movement, no guard at all | 25% | 13% |
-| masher (`sim-waves.js mash`) | punches, never moves, never guards | 0/40 | dies, avg wave 3.25 |
+| perfect | guards so the block lands inside the parry window | 85/120 (71% ±4.1) | 40% |
+| guard | guards every attack 0.34 s ahead, never times a parry | 71/120 (59% ±4.5) | 36% |
+| mid (`botSkill:'mid'`, `botGuard:0.5`) | guards half the attacks, guards early, eats chip | 60/120 (50% ±4.6) | 28% |
+| never guards (`botGuard:0`) | same movement, no guard at all | 56/120 (47% ±4.6) | 27% |
+| masher | punches, never moves, never guards | 1/120 | dies, avg wave 3.70 |
+| human | 3-4 taps a second, 15% missed, 200-300 ms reaction | 0/120 | dies, avg wave 3.50 |
 
 Those are 120-seed numbers, because 40 is not enough to read a rate: at 40 seeds the standard
 error on a win rate is about 7.7 points, and this table's middle rung sits near 30%. `node ladder.js`
@@ -391,7 +400,7 @@ nobody measured says so instead of carrying a number.
 | sound | 8 | `check-sound.py` measures all ten voices (peak, active RMS, duration, node count). `check-music-phase.js`: 48 notes on one 288.462 ms grid, worst bar error 0.000 ms, control drifts 65 ms by bar 4. `check-mute.js`: muted voices build zero nodes | phase is proven over 4 bars, not over the ~130 bars of a five-minute run; the mix has never been heard on a phone speaker, only measured on a software render |
 | performance | 8 | live: 60 fps held, render 0.7-0.8 ms, step 0-0.1 ms. `check-perf.py` at 360x800 dpr 2: 13.0 ms median draw with software raster, p95 14.4, control at 4x pixels 39.0. Load: one file, 276,800 bytes, 1 request, first paint 0.59 s, load 0.74 s | no measurement on a real phone GPU or a low-end Android; nothing on battery, heat or a long session |
 | stability | 8 | 200 campaigns + 50 endless runs (avg wave 6.0): 0 exceptions. `check-hash.py`: one seed draws one frame twice, and fails when the shake goes back on Math.random. `check-dupes.py`: 0 duplicate declarations. Live console: 0 errors over 12 s of play | no hours-long soak, no storage-quota test as the record grows, no offline-reload test |
-| fairness | 8 | every wave beaten by the bot set: perfect 83% of campaigns, mid 31%, never-guard 25%, masher 0% (dies at wave 3.25). `check-proj.js`: the slipper is drawn where it flies and hits nothing unseen. `check-slam.js`: the slam's drawn area is its hit area. `check-telegraph.js`: 1183 wind-ups, none starts off screen. Attackers are capped per wave and a guard never kills outright | no human playtest, and wave 6 is only measured through bots (43 s, 112 damage for the perfect bot) |
+| fairness | 8 | every wave beaten by the bot set: on **r148** perfect 71% of campaigns, guard 59%, mid 50%, never-guard 47%, masher 1% (dies at wave 3.70). The r85 figures this line used to carry (83/31/25/0) are a different build. `check-proj.js`: the slipper is drawn where it flies and hits nothing unseen. `check-slam.js`: the slam's drawn area is its hit area. `check-telegraph.js`: 1183 wind-ups, none starts off screen. Attackers are capped per wave and a guard never kills outright | no human playtest, and wave 6 is only measured through bots (43 s, 112 damage for the perfect bot) |
 
 ## What the audit had to learn before it could gate anything (r86)
 
