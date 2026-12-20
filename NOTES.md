@@ -1,5 +1,68 @@
 # foul-man — notes for whoever works on this next
 
+## r143: the source tree was eight rounds behind the file being played
+
+Two defects were reported against r142: `qa/hunt-stall.js` leaving two states hanging ("two men entering
+together", "blocking on low hp"), and `qa/check-firstrun.js` reporting 22 of 40 seeded runs dying in
+wave 2 at an average death wave of 2.95. Both reproduced on the tree. Neither was true of the game.
+
+The live build (the root `index.html`, r142) already carried the fixes: a walk-in that gives up on the
+mark after 2.5 s and is exempt from separation, chip priced by how long the guard has been up, and a
+wave-2 thrower who closes and fights with his hands. `src/game.js` still had the old code. Every
+`qa/check-*.js` reads `src/game.js`, so the checks were measuring a game nobody could play, and a
+rebuild from `src/` would have shipped r134 over r142 and undone eight rounds. The two reports were
+honest and both were about the wrong file.
+
+What r143 changes:
+
+- **`src/` is the file being served.** `game.js`, `render.js` and `boot.js` were recovered from the
+  shipped `index.html`, and the tree now rebuilds it byte for byte. `python3 qa/check-build.py` is the
+  gate: it builds with `src/build.py` itself and compares with the root `index.html`, ignoring only the
+  build stamp, and prints the first line that differs. Control `--drift` changes one character in a copy
+  of `src/game.js` and must see it. Run it before every publish, next to the byte compare.
+- **The two hangs, measured on the recovered source.** `node qa/hunt-stall.js` resolves all ten
+  constructed states: the entering pair in 3.4 s, the player on 22 hp holding block losing at 11.1 s.
+  Control `--legacy` restores the two old behaviours and hangs both again.
+- **A soak beside the constructed states.** `qa/check-stall.js` plays 20 minutes of endless on three
+  seeds with the lagged bot, and 5 minutes on three seeds with a player who holds guard and never
+  attacks, and fails if any wave passes 120 s. Measured: 814 waves, 121 losses, worst wave 49.4 s in the
+  bot arm; the guard-held arm loses 580 times and never freezes. Control `--legacy` freezes three waves
+  at 120 s. What it does not reach: the bot dies around wave 6, so a stall in wave 12 would not be caught
+  here, and no human has played either arm.
+- **The first-run gate reads 0 of 40 in wave 2**, average death wave **3.83**, deaths by wave
+  {3:18, 4:16, 5:1, 6:5}, 40 of 40 reaching an upgrade screen. Waves 1 and 2 cost the no-guard masher
+  3.4 hp and 5.6 hp: they are the teaching waves, and the wall is wave 3 (84.8 hp) and wave 4 (120.0).
+  Control `--legacy` (the thrower throwing in wave 2) puts 14 of 40 back into wave 2, and 92% of the
+  damage in those runs is the thrown slipper.
+- **One first-run gate, not two.** `check-firstrun.js` and `target-firstrun.js` were the same test with
+  different headers, one run by the runner and one not, both printing the same numbers. The target file
+  is gone. `qa/check-gates.py` strips comments and whitespace from every script in `qa/` and fails if two
+  share a body; control `--dupe` plants a copy of a gate and must see it.
+- **`run-all.sh` names only files that exist.** Three of its control entries pointed at gates that are
+  not in the tree (`check-endless.js`, `check-hero.js`, `check-midbot.js`), so `node` exited 1 for a
+  missing file and the runner was red on every run for rounds.
+
+## The ladder table above is stale, and the top rung has lost its edge
+
+`node qa/ladder.js 120` on the r142 source: masher **1/120** (average wave 3.61), noguard **25/120**
+(21%), mid **47/120** (39%), perfect **47/120** (39%). The table further up says perfect 83% and mid 31%,
+and the r90 note says perfect 30/40. On 120 seeds the standard error is about 4.5 points, so 39% against
+83% is not sampling.
+
+Two things follow, and neither is fixed here: the table needs re-measuring before anyone quotes it, and
+**a perfect guard no longer beats a half-hearted one** - the rung that times its parry wins exactly as
+often as the rung that guards early and eats chip. The parry reward (r90 counter, r138 punish window) is
+not showing up in wins. That is a balance round of its own, and its floor has to come from a measured
+distribution over 120 seeds, not from the number in the table.
+
+## Gates the notes above promise that the tree does not have
+
+`check-midbot.js`, `check-endless.js`, `check-soak.js`, `check-hero.js`. Their claims (the middle rung's
+win floor, endless never running dry, every pool staying bounded over 30 minutes, the hero marker) are
+measured by nothing that runs today. `qa/ladder.js` and `qa/check-stall.js` print some of those numbers
+without gating them. Writing them back is the next round's work; until then, do not read the checks table
+as a list of what is enforced.
+
 ## The scripted input channel
 
 `window.__fm.input` (the same object as `engine.script`) is read **every frame** by
