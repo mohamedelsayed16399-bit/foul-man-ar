@@ -44,17 +44,17 @@ function swing(g) {
 }
 
 /* 1. with the cane he reaches a man his fist cannot */
-let { g, e } = scene(78);
+let { g, e } = scene(94); // r149 aim assist: fist+step-in reaches ~90, cane must reach past it
 const bareHp = e.hp;
 swing(g);
-ok(e.hp === bareHp, 'a bare fist reached 78 px (it should not): ' + bareHp + ' -> ' + e.hp);
+ok(e.hp === bareHp, 'a bare fist reached 94 px (it should not): ' + bareHp + ' -> ' + e.hp);
 
-({ g, e } = scene(78));
+({ g, e } = scene(94));
 g.player.weaponT = 25;
 if (NOWEAPON) g.player.weaponT = 0;
 const armedHp = e.hp;
 swing(g);
-ok(e.hp < armedHp, 'the shouma did not reach 78 px: ' + armedHp + ' -> ' + e.hp);
+ok(e.hp < armedHp, 'the shouma did not reach 94 px: ' + armedHp + ' -> ' + e.hp);
 
 /* 2. and it hits harder than the fist on the same target at the same distance */
 ({ g, e } = scene(60));
@@ -73,7 +73,7 @@ g.hitEnemy = g.hitEnemy;                        // untouched
 let gotStick = false;
 for (let i = 0; i < 12 && !gotStick; i++) {
   g.props[0].broken = false; g.pickups.length = 0;
-  g.player.weaponT = 0;
+  g.player.weaponT = 0; g.player.x = 150; g.player.state = 'idle'; g.player.atk = null;
   g.pressStart();
   for (let k = 0; k < 30; k++) g.step(1 / 60);
   gotStick = g.pickups.some(k => k.kind === 'shouma');

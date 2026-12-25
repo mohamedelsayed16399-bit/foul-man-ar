@@ -48,12 +48,12 @@
   }
 
   const COMBO = [
-    { dmg: 8, range: 70, wind: 0.035, act: 0.07, rec: 0.13, kb: 90, hs: 0.05, zt: 0.20, sx: 1.0 },
-    { dmg: 9, range: 72, wind: 0.03, act: 0.07, rec: 0.12, kb: 105, hs: 0.055, zt: 0.20, sx: 1.0 },
-    { dmg: 12, range: 76, wind: 0.05, act: 0.08, rec: 0.16, kb: 150, hs: 0.07, zt: 0.21, sx: 1.05 },
-    { dmg: 18, range: 80, wind: 0.065, act: 0.09, rec: 0.24, kb: 260, hs: 0.09, zt: 0.22, sx: 1.1, knockdown: true }
+    { dmg: 8, range: 78, wind: 0.035, act: 0.07, rec: 0.13, kb: 90, hs: 0.05, zt: 0.24, sx: 1.0 },
+    { dmg: 9, range: 80, wind: 0.03, act: 0.07, rec: 0.12, kb: 105, hs: 0.055, zt: 0.24, sx: 1.0 },
+    { dmg: 12, range: 84, wind: 0.05, act: 0.08, rec: 0.16, kb: 150, hs: 0.07, zt: 0.25, sx: 1.05 },
+    { dmg: 18, range: 88, wind: 0.065, act: 0.09, rec: 0.24, kb: 260, hs: 0.09, zt: 0.26, sx: 1.1, knockdown: true }
   ];
-  const HEAVY = { dmg: 34, range: 74, wind: 0.17, act: 0.1, rec: 0.34, kb: 360, hs: 0.13, zt: 0.22, cost: 45, knockdown: true };
+  const HEAVY = { dmg: 34, range: 82, wind: 0.17, act: 0.1, rec: 0.34, kb: 360, hs: 0.13, zt: 0.26, cost: 45, knockdown: true };
 
   const PSTAT = {
     hp: 120, speedX: 118, speedZ: 0.64,
@@ -67,14 +67,14 @@
   };
 
   const ENEMY = {
-    thug:   { hp: 40,  dmg: 7,  spd: 60,  spz: 0.44, range: 46, wind: 0.40, act: 0.10, rec: 0.52, h: 126,  sc: 100,  kbr: 1.0,  mass: 1.0, throwWind: 0.60, throwDmg: 7, throwCd: 2.2 },
-    saes:   { hp: 54,  dmg: 10,  spd: 92,  spz: 0.55, range: 44, wind: 0.46, act: 0.10, rec: 0.46, h: 128,  sc: 180,  kbr: 0.9,  mass: 1.0, lunge: true, throwWind: 0.60, throwDmg: 8, throwCd: 2.0 },
+    thug:   { hp: 40,  dmg: 7,  spd: 56,  spz: 0.42, range: 46, wind: 0.46, act: 0.10, rec: 0.52, h: 126,  sc: 100,  kbr: 1.0,  mass: 1.0, throwWind: 0.60, throwDmg: 7, throwCd: 2.2 },
+    saes:   { hp: 54,  dmg: 10,  spd: 84,  spz: 0.50, range: 44, wind: 0.52, act: 0.10, rec: 0.46, h: 128,  sc: 180,  kbr: 0.9,  mass: 1.0, lunge: true, throwWind: 0.60, throwDmg: 8, throwCd: 2.0 },
     brute:  { hp: 110, dmg: 11, spd: 44,  spz: 0.30, range: 52, wind: 0.74, act: 0.12, rec: 0.70, h: 148, sc: 220,  kbr: 0.42, mass: 2.2 },
-    thrower:{ hp: 34,  dmg: 6,  spd: 54,  spz: 0.40, range: 230, wind: 0.52, act: 0.06, rec: 0.95, h: 124,  sc: 150,  kbr: 1.1,  mass: 0.9, ranged: true },
+    thrower:{ hp: 34,  dmg: 6,  spd: 50,  spz: 0.38, range: 230, wind: 0.60, act: 0.06, rec: 0.95, h: 124,  sc: 150,  kbr: 1.1,  mass: 0.9, ranged: true },
     // 0.35, not 0.30: the wave shrink takes 18% off a wind-up by wave 6, and a dog at 0.246 s was
     // under the time a person needs to see the "!" and answer it. The fastest enemy in the game is
     // allowed to be fast; it is not allowed to be unanswerable.
-    dog:    { hp: 30,  dmg: 5,  spd: 132, spz: 0.74, range: 36, wind: 0.30, act: 0.09, rec: 0.62, h: 66,  sc: 120,  kbr: 1.3,  mass: 0.55, low: true },
+    dog:    { hp: 30,  dmg: 5,  spd: 118, spz: 0.66, range: 36, wind: 0.38, act: 0.09, rec: 0.62, h: 66,  sc: 120,  kbr: 1.3,  mass: 0.55, low: true },
     // the tray: a man walking behind a bakery tray. Light punches ring off it and cost him nothing,
     // so the only ways past him are the heavy (it knocks the tray aside for a beat) or getting
     // behind him. Slow on his feet, because a wall that also runs is not a puzzle, it is a wall.
@@ -89,7 +89,7 @@
   // three men at a time instead of six is the right call for a readable brawl, but it makes the
   // street gentler: fewer bodies means fewer fists. The men who do reach you have to hit like the
   // crowd used to, so the pressure curve comes back without the pile-up. This is the dial.
-  const DMG_MUL = 1.22;
+  const DMG_MUL = 1.14; // r149 hara fairness: readable crowd, not a damage wall
   for (const k in ENEMY) {
     ENEMY[k].dmg = Math.round(ENEMY[k].dmg * DMG_MUL);
     if (ENEMY[k].throwDmg) ENEMY[k].throwDmg = Math.round(ENEMY[k].throwDmg * DMG_MUL);
@@ -371,7 +371,7 @@
   // how far a late wave may shorten a wind-up. 0.82 took the dog to 0.246 s - under the time a person
   // needs to see the "!" and answer it - so the floor is set where the fastest enemy still keeps a
   // human-sized window. check-reaction.js reads this number, not a copy of it.
-  const WIND_FLOOR = 0.82;
+  const WIND_FLOOR = 0.90;
   const FM = { W, H, ARENA_L, ARENA_R, clamp, lerp, sign, TAU, feetY, depthScale, COMBO, HEAVY, PSTAT, ENEMY, WAVES, UPGRADES, Sfx, mulberry32, flickDir, WIND_FLOOR };
   global.FM = FM;
   if (typeof module !== 'undefined' && module.exports) module.exports = FM;
@@ -519,7 +519,7 @@
   const ROCK_HURT = 0.70;   // past the 0.55 iframes: he is still folded up when the next blow comes   // how long a thrown rock folds the player up
   const WAVE_RAMP = { 4: 1.15, 5: 1.75, 6: 1.90 };
   const CLEAR_HEAL = 12;   // health handed back when a wave falls, in place of the walk that used to be there
-  const WIND_FLOOR = 0.86;   // how far a late wave may shorten a wind-up (see the note by FM)
+  const WIND_FLOOR = 0.90;   // how far a late wave may shorten a wind-up (see the note by FM)
   FM.WAVE_RAMP = WAVE_RAMP;
   FM.windFor = windFor;   // one source of truth: the check asks the engine, it does not copy the rule
 
@@ -1037,9 +1037,9 @@
     for (const e of this.enemies) {
       if (e.dead) continue;
       const dx = e.x - p.x, dz = (e.z - p.z) * 220;
-      if (Math.abs(dz) > 46) continue;
+      if (Math.abs(dz) > 58) continue;
       const d = Math.abs(dx);
-      if (d < bd && d < 92) { bd = d; best = e; }
+      if (d < bd && d < 106) { bd = d; best = e; }
     }
     if (best) p.face = best.x >= p.x ? 1 : -1;
     if (p.state === 'idle' || p.state === 'walk' || (p.state === 'attack' && p.chain >= 1 && p.atk && p.atk.phase === 'rec' && p.atk.t > p.atk.spec.rec * 0.4)) {
@@ -1048,7 +1048,7 @@
       p.state = 'attack';
       p.chain = 0;
       p.atk = { spec: COMBO[0], phase: 'wind', t: 0, hit: false, idx: 0 };
-      p.x = clamp(p.x + p.face * 7, ARENA_L, ARENA_R);
+      p.x = clamp(p.x + p.face * (best && bd > 56 ? 12 : 8), ARENA_L, ARENA_R); // step-in aim assist
       Sfx.whoosh();
     }
   };

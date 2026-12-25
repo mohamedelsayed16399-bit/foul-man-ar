@@ -530,3 +530,15 @@ build untouched: it measures wall-clock draw time on a shared machine, and a bus
 regression. It now measures again on the same build when the first sample is over budget, and prints
 that it did. The budget never moves - the retry is a second measurement, not a quieter test. Two
 over-budget samples in a row is a real regression and still fails.
+
+## r149-hara: fairer fight, dressed hara (owner order 2026-12-25)
+- Fairness: enemy wind-ups lengthened (thug .40->.46, saes .46->.52, thrower .52->.60, dog .30->.38),
+  saes/dog slowed, DMG_MUL 1.22->1.14, WIND_FLOOR .86->.90; aim assist: combo range +8, depth
+  tolerance .20->.24, lock 92->106px, step-in 12px. Ladder 40 seeds before->after: mid 21/40->29/40,
+  perfect 28->36, human (no move/guard) avg wave 3.52->3.88, zero wave-1 deaths both. check-weapon
+  gate moved to 94px to match the new fist reach (control still fails as designed).
+- Visual: paintHaraPlus baked overlay (festoon lights, laundry, AC, poster, «حارة الفول» sign, kerb
+  stripes, puddle, barrel/tea-stool foreground, warm lane pool); enemy identity kit (chains, armband,
+  wristband, thrower's slipper in hand), punch swoosh, walk dust, hero ring, narrower belt.
+- Fallen bodies were reading as detached head+shoe (pants2 == road): full-colour legs, lamp rim,
+  accent belt stripe. check-down OK.

@@ -75,12 +75,12 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   const COMBO = [
-    { dmg: 8, range: 70, wind: 0.035, act: 0.07, rec: 0.13, kb: 90, hs: 0.05, zt: 0.20, sx: 1.0 },
-    { dmg: 9, range: 72, wind: 0.03, act: 0.07, rec: 0.12, kb: 105, hs: 0.055, zt: 0.20, sx: 1.0 },
-    { dmg: 12, range: 76, wind: 0.05, act: 0.08, rec: 0.16, kb: 150, hs: 0.07, zt: 0.21, sx: 1.05 },
-    { dmg: 18, range: 80, wind: 0.065, act: 0.09, rec: 0.24, kb: 260, hs: 0.09, zt: 0.22, sx: 1.1, knockdown: true }
+    { dmg: 8, range: 78, wind: 0.035, act: 0.07, rec: 0.13, kb: 90, hs: 0.05, zt: 0.24, sx: 1.0 },
+    { dmg: 9, range: 80, wind: 0.03, act: 0.07, rec: 0.12, kb: 105, hs: 0.055, zt: 0.24, sx: 1.0 },
+    { dmg: 12, range: 84, wind: 0.05, act: 0.08, rec: 0.16, kb: 150, hs: 0.07, zt: 0.25, sx: 1.05 },
+    { dmg: 18, range: 88, wind: 0.065, act: 0.09, rec: 0.24, kb: 260, hs: 0.09, zt: 0.26, sx: 1.1, knockdown: true }
   ];
-  const HEAVY = { dmg: 34, range: 74, wind: 0.17, act: 0.1, rec: 0.34, kb: 360, hs: 0.13, zt: 0.22, cost: 45, knockdown: true };
+  const HEAVY = { dmg: 34, range: 82, wind: 0.17, act: 0.1, rec: 0.34, kb: 360, hs: 0.13, zt: 0.26, cost: 45, knockdown: true };
 
   const PSTAT = {
     hp: 120, speedX: 118, speedZ: 0.64,
@@ -94,14 +94,14 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   };
 
   const ENEMY = {
-    thug:   { hp: 40,  dmg: 7,  spd: 60,  spz: 0.44, range: 46, wind: 0.40, act: 0.10, rec: 0.52, h: 126,  sc: 100,  kbr: 1.0,  mass: 1.0, throwWind: 0.60, throwDmg: 7, throwCd: 2.2 },
-    saes:   { hp: 54,  dmg: 10,  spd: 92,  spz: 0.55, range: 44, wind: 0.46, act: 0.10, rec: 0.46, h: 128,  sc: 180,  kbr: 0.9,  mass: 1.0, lunge: true, throwWind: 0.60, throwDmg: 8, throwCd: 2.0 },
+    thug:   { hp: 40,  dmg: 7,  spd: 56,  spz: 0.42, range: 46, wind: 0.46, act: 0.10, rec: 0.52, h: 126,  sc: 100,  kbr: 1.0,  mass: 1.0, throwWind: 0.60, throwDmg: 7, throwCd: 2.2 },
+    saes:   { hp: 54,  dmg: 10,  spd: 84,  spz: 0.50, range: 44, wind: 0.52, act: 0.10, rec: 0.46, h: 128,  sc: 180,  kbr: 0.9,  mass: 1.0, lunge: true, throwWind: 0.60, throwDmg: 8, throwCd: 2.0 },
     brute:  { hp: 110, dmg: 11, spd: 44,  spz: 0.30, range: 52, wind: 0.74, act: 0.12, rec: 0.70, h: 148, sc: 220,  kbr: 0.42, mass: 2.2 },
-    thrower:{ hp: 34,  dmg: 6,  spd: 54,  spz: 0.40, range: 230, wind: 0.52, act: 0.06, rec: 0.95, h: 124,  sc: 150,  kbr: 1.1,  mass: 0.9, ranged: true },
+    thrower:{ hp: 34,  dmg: 6,  spd: 50,  spz: 0.38, range: 230, wind: 0.60, act: 0.06, rec: 0.95, h: 124,  sc: 150,  kbr: 1.1,  mass: 0.9, ranged: true },
     // 0.35, not 0.30: the wave shrink takes 18% off a wind-up by wave 6, and a dog at 0.246 s was
     // under the time a person needs to see the "!" and answer it. The fastest enemy in the game is
     // allowed to be fast; it is not allowed to be unanswerable.
-    dog:    { hp: 30,  dmg: 5,  spd: 132, spz: 0.74, range: 36, wind: 0.30, act: 0.09, rec: 0.62, h: 66,  sc: 120,  kbr: 1.3,  mass: 0.55, low: true },
+    dog:    { hp: 30,  dmg: 5,  spd: 118, spz: 0.66, range: 36, wind: 0.38, act: 0.09, rec: 0.62, h: 66,  sc: 120,  kbr: 1.3,  mass: 0.55, low: true },
     // the tray: a man walking behind a bakery tray. Light punches ring off it and cost him nothing,
     // so the only ways past him are the heavy (it knocks the tray aside for a beat) or getting
     // behind him. Slow on his feet, because a wall that also runs is not a puzzle, it is a wall.
@@ -116,7 +116,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   // three men at a time instead of six is the right call for a readable brawl, but it makes the
   // street gentler: fewer bodies means fewer fists. The men who do reach you have to hit like the
   // crowd used to, so the pressure curve comes back without the pile-up. This is the dial.
-  const DMG_MUL = 1.22;
+  const DMG_MUL = 1.14; // r149 hara fairness: readable crowd, not a damage wall
   for (const k in ENEMY) {
     ENEMY[k].dmg = Math.round(ENEMY[k].dmg * DMG_MUL);
     if (ENEMY[k].throwDmg) ENEMY[k].throwDmg = Math.round(ENEMY[k].throwDmg * DMG_MUL);
@@ -398,7 +398,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   // how far a late wave may shorten a wind-up. 0.82 took the dog to 0.246 s - under the time a person
   // needs to see the "!" and answer it - so the floor is set where the fastest enemy still keeps a
   // human-sized window. check-reaction.js reads this number, not a copy of it.
-  const WIND_FLOOR = 0.82;
+  const WIND_FLOOR = 0.90;
   const FM = { W, H, ARENA_L, ARENA_R, clamp, lerp, sign, TAU, feetY, depthScale, COMBO, HEAVY, PSTAT, ENEMY, WAVES, UPGRADES, Sfx, mulberry32, flickDir, WIND_FLOOR };
   global.FM = FM;
   if (typeof module !== 'undefined' && module.exports) module.exports = FM;
@@ -546,7 +546,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   const ROCK_HURT = 0.70;   // past the 0.55 iframes: he is still folded up when the next blow comes   // how long a thrown rock folds the player up
   const WAVE_RAMP = { 4: 1.15, 5: 1.75, 6: 1.90 };
   const CLEAR_HEAL = 12;   // health handed back when a wave falls, in place of the walk that used to be there
-  const WIND_FLOOR = 0.86;   // how far a late wave may shorten a wind-up (see the note by FM)
+  const WIND_FLOOR = 0.90;   // how far a late wave may shorten a wind-up (see the note by FM)
   FM.WAVE_RAMP = WAVE_RAMP;
   FM.windFor = windFor;   // one source of truth: the check asks the engine, it does not copy the rule
 
@@ -1064,9 +1064,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     for (const e of this.enemies) {
       if (e.dead) continue;
       const dx = e.x - p.x, dz = (e.z - p.z) * 220;
-      if (Math.abs(dz) > 46) continue;
+      if (Math.abs(dz) > 58) continue;
       const d = Math.abs(dx);
-      if (d < bd && d < 92) { bd = d; best = e; }
+      if (d < bd && d < 106) { bd = d; best = e; }
     }
     if (best) p.face = best.x >= p.x ? 1 : -1;
     if (p.state === 'idle' || p.state === 'walk' || (p.state === 'attack' && p.chain >= 1 && p.atk && p.atk.phase === 'rec' && p.atk.t > p.atk.spec.rec * 0.4)) {
@@ -1075,7 +1075,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       p.state = 'attack';
       p.chain = 0;
       p.atk = { spec: COMBO[0], phase: 'wind', t: 0, hit: false, idx: 0 };
-      p.x = clamp(p.x + p.face * 7, ARENA_L, ARENA_R);
+      p.x = clamp(p.x + p.face * (best && bd > 56 ? 12 : 8), ARENA_L, ARENA_R); // step-in aim assist
       Sfx.whoosh();
     }
   };
@@ -2344,7 +2344,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       ctx.closePath();
     };
     path();
-    ctx.fillStyle = pal.pants2; ctx.fill();            // the legs, under everything
+    ctx.fillStyle = pal.pants; ctx.fill();             // legs in full colour: pants2 vanished into the road (r149)
     // the torso, filled inside the same outline
     ctx.save();
     path(); ctx.clip();
@@ -2352,6 +2352,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.fillRect(-10, TORSO_TOP, 20, HIPS - TORSO_TOP);
     ctx.fillStyle = pal.shirt2;
     ctx.fillRect(-10, TORSO_TOP + 6, 20, 3);
+    ctx.fillStyle = 'rgba(255,236,200,0.28)';          // lamp rim along the body's top edge
+    ctx.fillRect(-10, TORSO_TOP, 3, FEET - TORSO_TOP);
+    ctx.fillStyle = pal.accent;                        // belt stripe: hips read at a glance
+    ctx.fillRect(-10, HIPS - 2, 20, 3);
     // shoes at the near end
     ctx.fillStyle = pal.shoe;
     ctx.fillRect(-9, FEET - 5, 18, 5.5);
@@ -2377,7 +2381,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     }
     // one outline around the whole body
     path();
-    ctx.strokeStyle = pal.dark; ctx.lineWidth = 2.2; ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.strokeStyle = pal.dark; ctx.lineWidth = 2.6; ctx.lineJoin = 'round'; ctx.stroke();
     ctx.beginPath(); ctx.arc(0, TORSO_TOP - 4, HEAD_R, 0, TAU);
     ctx.stroke();
     // an eye, because a face is what tells you which end is the head
@@ -2505,6 +2509,18 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
 
     // shadow: darkest where the shoes meet the street, thinning away from the light
     if (!FM.SKIP_SHADOW) contactShadow(ctx, px, py + 1.5, 22 * s, 7 * s, 0.52);   // SKIP_SHADOW: qa/check-down.js measures the body alone
+    if (isPlayer && !down && !FM.SKIP_SHADOW) { // hero ring: never lose him in the crowd
+      ctx.save(); ctx.strokeStyle = 'rgba(255,205,80,0.75)'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.ellipse(px, py + 2, 24 * s, 7.5 * s, 0, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,240,200,0.35)'; ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.ellipse(px, py + 2, 28 * s, 9 * s, 0, 0, TAU); ctx.stroke(); ctx.restore();
+    }
+    if (!down && (f.state === 'walk' || f.state === 'chase' || f.state === 'enter') && Math.sin(f.walkPhase || 0) > 0.86 && !FM.SKIP_SHADOW) {
+      ctx.save(); ctx.fillStyle = 'rgba(216,186,150,0.30)';
+      ctx.beginPath(); ctx.ellipse(px - f.face * 14 * s, py - 1, 9 * s, 3.2 * s, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(216,186,150,0.18)';
+      ctx.beginPath(); ctx.ellipse(px - f.face * 22 * s, py - 3, 6 * s, 2.4 * s, 0, 0, TAU); ctx.fill(); ctx.restore();
+    }
     // a man on the floor casts a man-shaped shadow, lying along the street. Without it, a body half
     // hidden behind the crowd reads as a head on the ground with nothing attached to it.
     if (down && !FM.SKIP_SHADOW) {
@@ -2700,7 +2716,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     /* waistband: covers where the thighs meet the body */
     if (!isPlayer) {
       ctx.beginPath();
-      rr(ctx, -HW - 0.5, hipY - 2.5, (HW + 0.5) * 2, 8.5, 3.6);
+      rr(ctx, -HW + 0.5, hipY - 2.0, (HW - 0.5) * 2, 6.0, 2.8);
       ctx.fillStyle = C(pal.pants); ctx.fill();
       ctx.strokeStyle = pal.dark; ctx.lineWidth = 2.2; ctx.stroke();
     }
@@ -2724,6 +2740,37 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     ctx.beginPath(); ctx.arc(shx, shy, capR + 0.3, 0, TAU);
     ctx.fillStyle = C(pal.shirt); ctx.fill();
     drawFist(ctx, hx, hy, pose.aF[1], C(pal.skin), pal.dark);
+    if (!tint && !down) { // r149 identity kit: read the man before he swings
+      if (type === 'thug' || type === 'saes') { // chain
+        ctx.strokeStyle = type === 'saes' ? '#e8e2d2' : '#e8c27a'; ctx.lineWidth = 1.7;
+        ctx.beginPath(); ctx.arc(shX + 1, shY + 4.5, 6.2, 0.35, Math.PI - 0.35); ctx.stroke();
+      }
+      if (type === 'brute' || type === 'general') { // armband + forearm ink
+        ctx.strokeStyle = '#c9a227'; ctx.lineWidth = 3.4;
+        ctx.beginPath(); ctx.moveTo(shx + Math.sin(pose.aF[0]) * 9, shy + Math.cos(pose.aF[0]) * 9);
+        ctx.lineTo(shx + Math.sin(pose.aF[0]) * 12, shy + Math.cos(pose.aF[0]) * 12); ctx.stroke();
+        ctx.strokeStyle = 'rgba(30,40,70,0.75)'; ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.moveTo(ex + 1, ey + 1); ctx.lineTo(hx - 2, hy - 1); ctx.stroke();
+      }
+      if (type === 'thrower') { // the slipper he is about to throw, in the back hand
+        ctx.save(); ctx.translate(ba.x2, ba.y2); ctx.rotate(0.7);
+        ctx.fillStyle = '#e8c27a'; ctx.beginPath(); ctx.ellipse(3, 0, 7, 3, 0, 0, TAU); ctx.fill();
+        ctx.strokeStyle = pal.dark; ctx.lineWidth = 1.1; ctx.stroke(); ctx.restore();
+      }
+      if (type === 'saes') { // wristband on the punching arm
+        ctx.strokeStyle = '#d33a3a'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(ex + Math.sin(pose.aF[1]) * 7, ey + Math.cos(pose.aF[1]) * 7);
+        ctx.lineTo(ex + Math.sin(pose.aF[1]) * 9.5, ey + Math.cos(pose.aF[1]) * 9.5); ctx.stroke();
+      }
+    }
+    if (!down && f.atk && f.atk.phase === 'act' && (f.state === 'attack' || f.state === 'heavy' || f.state === 'act')) {
+      // punch swoosh: the swing reads at phone size, direction included
+      ctx.save(); ctx.strokeStyle = isPlayer ? 'rgba(255,224,150,0.85)' : 'rgba(255,170,140,0.65)';
+      ctx.lineWidth = f.state === 'heavy' ? 5 : 3.4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(shx, shy, 27, -0.9, 0.55); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(shx, shy, 31, -0.75, 0.4); ctx.stroke(); ctx.restore();
+    }
     if (isPlayer) {
       f.fistW = { x: px + hx * f.face * s, y: py + (pose.bob || 0) + hy * s };
     }
@@ -3214,6 +3261,73 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     dg.addColorStop(0.5, 'rgba(96,104,150,0.10)');
     dg.addColorStop(1, 'rgba(90,96,130,0)');
     ctx.fillStyle = dg; ctx.fillRect(0, 60, W, 400);
+  }
+
+
+  // r149 hara dressing: shops that glow, laundry, posters, foreground props at the frame edges.
+  // Baked with the backdrop (zero per-frame cost); edges/top only, never over the fighting lane.
+  function paintHaraPlus(ctx) {
+    // warm shop glow spilling from both sides onto the lane
+    for (const L of [[36, 356, 120, '255,190,110'], [324, 350, 120, '255,170,100'], [180, 300, 90, '140,240,200']]) {
+      const g = ctx.createRadialGradient(L[0], L[1], 4, L[0], L[1], L[2]);
+      g.addColorStop(0, 'rgba(' + L[3] + ',0.30)'); g.addColorStop(1, 'rgba(' + L[3] + ',0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(L[0], L[1], L[2], L[2] * 0.72, 0, 0, TAU); ctx.fill();
+    }
+    // second, lower string of festoon lights across the alley mouth
+    ctx.strokeStyle = 'rgba(16,10,14,0.9)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(-6, 214); ctx.quadraticCurveTo(180, 252, 366, 210); ctx.stroke();
+    const cols = ['#ffd98a', '#ff9d7a', '#9fe8c8', '#ffd98a', '#a8c8ff'];
+    for (let i = 0; i < 13; i++) {
+      const p = i / 12, x = -6 + 372 * p, y = 214 + Math.sin(p * Math.PI) * 34 - p * 4;
+      const gl = ctx.createRadialGradient(x, y + 7, 0, x, y + 7, 12);
+      gl.addColorStop(0, 'rgba(255,220,160,0.75)'); gl.addColorStop(1, 'rgba(255,210,140,0)');
+      ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(x, y + 7, 12, 0, TAU); ctx.fill();
+      ctx.fillStyle = cols[i % cols.length]; ctx.beginPath(); ctx.arc(x, y + 7, 2.7, 0, TAU); ctx.fill();
+    }
+    // laundry line upper-left, AC unit + poster upper-right
+    ctx.strokeStyle = 'rgba(20,14,18,0.85)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(4, 128); ctx.quadraticCurveTo(64, 140, 124, 126); ctx.stroke();
+    const cloth = [['#e8e2d2', 14, 20], ['#7ab8d8', 40, 16], ['#e8a8b8', 64, 22], ['#f2d98a', 92, 15]];
+    for (const c of cloth) { ctx.fillStyle = c[0]; ctx.globalAlpha = 0.92;
+      ctx.beginPath(); ctx.moveTo(c[1], 130); ctx.lineTo(c[1] + c[2], 129); ctx.lineTo(c[1] + c[2] - 2, 152); ctx.lineTo(c[1] + 2, 153); ctx.closePath(); ctx.fill(); }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#8a8f96'; rr(ctx, 292, 150, 34, 24, 3); ctx.fill();
+    ctx.strokeStyle = '#3a3e44'; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.beginPath(); ctx.arc(309, 162, 8, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(301, 162); ctx.lineTo(317, 162); ctx.moveTo(309, 154); ctx.lineTo(309, 170); ctx.stroke();
+    ctx.save(); ctx.translate(250, 196); ctx.rotate(-0.05);
+    ctx.fillStyle = '#e8dcc0'; rr(ctx, -13, -17, 26, 34, 2); ctx.fill();
+    ctx.fillStyle = '#b8342f'; ctx.fillRect(-13, -17, 26, 9);
+    ctx.fillStyle = '#3a2a1a'; ctx.font = '900 8px Cairo, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('ماتش', 0, -10); ctx.font = '700 7px Cairo, sans-serif'; ctx.fillText('الجمعة', 0, 4);
+    ctx.fillStyle = '#8a6a4a'; ctx.fillRect(-9, 9, 18, 2); ctx.fillRect(-9, 13, 14, 2); ctx.restore();
+    // hanging alley sign
+    ctx.strokeStyle = '#1a1017'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(126, 238); ctx.lineTo(126, 252); ctx.stroke();
+    ctx.fillStyle = '#5a2a1a'; rr(ctx, 96, 252, 60, 20, 4); ctx.fill();
+    ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.fillStyle = '#ffe6ae'; ctx.font = '900 10px Cairo, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('حارة الفول', 126, 263);
+    // kerb paint stripes + a puddle catching the lamps
+    for (let i = 0; i < 9; i++) { ctx.fillStyle = i % 2 ? 'rgba(232,226,210,0.5)' : 'rgba(24,16,18,0.55)';
+      ctx.beginPath(); ctx.moveTo(i * 42, 404); ctx.lineTo(i * 42 + 22, 404); ctx.lineTo(i * 42 + 18, 411); ctx.lineTo(i * 42 - 4, 411); ctx.closePath(); ctx.fill(); }
+    const pd = ctx.createRadialGradient(252, 566, 2, 252, 566, 46);
+    pd.addColorStop(0, 'rgba(255,214,150,0.34)'); pd.addColorStop(0.6, 'rgba(150,170,220,0.16)'); pd.addColorStop(1, 'rgba(150,170,220,0)');
+    ctx.fillStyle = pd; ctx.beginPath(); ctx.ellipse(252, 566, 46, 13, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,236,200,0.4)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.ellipse(252, 566, 34, 9, 0, 0.3, 2.6); ctx.stroke();
+    // foreground props hugging the edges: barrel left, tea stools right
+    ctx.fillStyle = '#2e5a6a'; rr(ctx, -8, 548, 30, 52, 6); ctx.fill();
+    ctx.strokeStyle = '#16303a'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,236,200,0.20)'; ctx.fillRect(-8, 560, 30, 4); ctx.fillRect(-8, 584, 30, 4);
+    ctx.fillStyle = '#7a4a2a'; rr(ctx, 330, 572, 34, 8, 3); ctx.fill();
+    ctx.fillStyle = '#5a3418'; ctx.fillRect(334, 580, 5, 22); ctx.fillRect(354, 580, 5, 22);
+    ctx.fillStyle = '#c9a227'; ctx.beginPath(); ctx.ellipse(347, 570, 9, 3, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#e8e2d2'; rr(ctx, 342, 562, 5, 7, 1.5); ctx.fill(); rr(ctx, 350, 562, 5, 7, 1.5); ctx.fill();
+    // centre-lane warm pool so fighters stand in light, not in a brown slab
+    const pool = ctx.createRadialGradient(180, 520, 8, 180, 520, 190);
+    pool.addColorStop(0, 'rgba(255,205,140,0.20)'); pool.addColorStop(1, 'rgba(255,205,140,0)');
+    ctx.fillStyle = pool; ctx.beginPath(); ctx.ellipse(180, 520, 190, 96, 0, 0, TAU); ctx.fill();
   }
 
   function paintMarket(ctx) {
@@ -3890,6 +4004,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     b.scale(2, 2);
     paintBackdrop(b);
     paintSurfaces(b);
+    paintHaraPlus(b);
     b.restore();
     // the night market is the same street with the market painted over it, baked once
     const nb = this.bdNight.getContext('2d');
@@ -3900,6 +4015,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
     paintBackdrop(nb);
     paintMarket(nb);
     paintSurfaces(nb);
+    paintHaraPlus(nb);
     nb.restore();
     this.backdropPaints = (this.backdropPaints || 0) + 1;
     if (FM.tag) FM.tag('backdrop-painted', { n: this.backdropPaints });
@@ -5065,7 +5181,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r148 · 18:30';
+  const BUILD = 'r149-hara · 02:53';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);

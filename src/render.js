@@ -349,7 +349,7 @@
       ctx.closePath();
     };
     path();
-    ctx.fillStyle = pal.pants2; ctx.fill();            // the legs, under everything
+    ctx.fillStyle = pal.pants; ctx.fill();             // legs in full colour: pants2 vanished into the road (r149)
     // the torso, filled inside the same outline
     ctx.save();
     path(); ctx.clip();
@@ -357,6 +357,10 @@
     ctx.fillRect(-10, TORSO_TOP, 20, HIPS - TORSO_TOP);
     ctx.fillStyle = pal.shirt2;
     ctx.fillRect(-10, TORSO_TOP + 6, 20, 3);
+    ctx.fillStyle = 'rgba(255,236,200,0.28)';          // lamp rim along the body's top edge
+    ctx.fillRect(-10, TORSO_TOP, 3, FEET - TORSO_TOP);
+    ctx.fillStyle = pal.accent;                        // belt stripe: hips read at a glance
+    ctx.fillRect(-10, HIPS - 2, 20, 3);
     // shoes at the near end
     ctx.fillStyle = pal.shoe;
     ctx.fillRect(-9, FEET - 5, 18, 5.5);
@@ -382,7 +386,7 @@
     }
     // one outline around the whole body
     path();
-    ctx.strokeStyle = pal.dark; ctx.lineWidth = 2.2; ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.strokeStyle = pal.dark; ctx.lineWidth = 2.6; ctx.lineJoin = 'round'; ctx.stroke();
     ctx.beginPath(); ctx.arc(0, TORSO_TOP - 4, HEAD_R, 0, TAU);
     ctx.stroke();
     // an eye, because a face is what tells you which end is the head
@@ -510,6 +514,18 @@
 
     // shadow: darkest where the shoes meet the street, thinning away from the light
     if (!FM.SKIP_SHADOW) contactShadow(ctx, px, py + 1.5, 22 * s, 7 * s, 0.52);   // SKIP_SHADOW: qa/check-down.js measures the body alone
+    if (isPlayer && !down && !FM.SKIP_SHADOW) { // hero ring: never lose him in the crowd
+      ctx.save(); ctx.strokeStyle = 'rgba(255,205,80,0.75)'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.ellipse(px, py + 2, 24 * s, 7.5 * s, 0, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,240,200,0.35)'; ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.ellipse(px, py + 2, 28 * s, 9 * s, 0, 0, TAU); ctx.stroke(); ctx.restore();
+    }
+    if (!down && (f.state === 'walk' || f.state === 'chase' || f.state === 'enter') && Math.sin(f.walkPhase || 0) > 0.86 && !FM.SKIP_SHADOW) {
+      ctx.save(); ctx.fillStyle = 'rgba(216,186,150,0.30)';
+      ctx.beginPath(); ctx.ellipse(px - f.face * 14 * s, py - 1, 9 * s, 3.2 * s, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(216,186,150,0.18)';
+      ctx.beginPath(); ctx.ellipse(px - f.face * 22 * s, py - 3, 6 * s, 2.4 * s, 0, 0, TAU); ctx.fill(); ctx.restore();
+    }
     // a man on the floor casts a man-shaped shadow, lying along the street. Without it, a body half
     // hidden behind the crowd reads as a head on the ground with nothing attached to it.
     if (down && !FM.SKIP_SHADOW) {
@@ -705,7 +721,7 @@
     /* waistband: covers where the thighs meet the body */
     if (!isPlayer) {
       ctx.beginPath();
-      rr(ctx, -HW - 0.5, hipY - 2.5, (HW + 0.5) * 2, 8.5, 3.6);
+      rr(ctx, -HW + 0.5, hipY - 2.0, (HW - 0.5) * 2, 6.0, 2.8);
       ctx.fillStyle = C(pal.pants); ctx.fill();
       ctx.strokeStyle = pal.dark; ctx.lineWidth = 2.2; ctx.stroke();
     }
@@ -729,6 +745,37 @@
     ctx.beginPath(); ctx.arc(shx, shy, capR + 0.3, 0, TAU);
     ctx.fillStyle = C(pal.shirt); ctx.fill();
     drawFist(ctx, hx, hy, pose.aF[1], C(pal.skin), pal.dark);
+    if (!tint && !down) { // r149 identity kit: read the man before he swings
+      if (type === 'thug' || type === 'saes') { // chain
+        ctx.strokeStyle = type === 'saes' ? '#e8e2d2' : '#e8c27a'; ctx.lineWidth = 1.7;
+        ctx.beginPath(); ctx.arc(shX + 1, shY + 4.5, 6.2, 0.35, Math.PI - 0.35); ctx.stroke();
+      }
+      if (type === 'brute' || type === 'general') { // armband + forearm ink
+        ctx.strokeStyle = '#c9a227'; ctx.lineWidth = 3.4;
+        ctx.beginPath(); ctx.moveTo(shx + Math.sin(pose.aF[0]) * 9, shy + Math.cos(pose.aF[0]) * 9);
+        ctx.lineTo(shx + Math.sin(pose.aF[0]) * 12, shy + Math.cos(pose.aF[0]) * 12); ctx.stroke();
+        ctx.strokeStyle = 'rgba(30,40,70,0.75)'; ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.moveTo(ex + 1, ey + 1); ctx.lineTo(hx - 2, hy - 1); ctx.stroke();
+      }
+      if (type === 'thrower') { // the slipper he is about to throw, in the back hand
+        ctx.save(); ctx.translate(ba.x2, ba.y2); ctx.rotate(0.7);
+        ctx.fillStyle = '#e8c27a'; ctx.beginPath(); ctx.ellipse(3, 0, 7, 3, 0, 0, TAU); ctx.fill();
+        ctx.strokeStyle = pal.dark; ctx.lineWidth = 1.1; ctx.stroke(); ctx.restore();
+      }
+      if (type === 'saes') { // wristband on the punching arm
+        ctx.strokeStyle = '#d33a3a'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(ex + Math.sin(pose.aF[1]) * 7, ey + Math.cos(pose.aF[1]) * 7);
+        ctx.lineTo(ex + Math.sin(pose.aF[1]) * 9.5, ey + Math.cos(pose.aF[1]) * 9.5); ctx.stroke();
+      }
+    }
+    if (!down && f.atk && f.atk.phase === 'act' && (f.state === 'attack' || f.state === 'heavy' || f.state === 'act')) {
+      // punch swoosh: the swing reads at phone size, direction included
+      ctx.save(); ctx.strokeStyle = isPlayer ? 'rgba(255,224,150,0.85)' : 'rgba(255,170,140,0.65)';
+      ctx.lineWidth = f.state === 'heavy' ? 5 : 3.4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(shx, shy, 27, -0.9, 0.55); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(shx, shy, 31, -0.75, 0.4); ctx.stroke(); ctx.restore();
+    }
     if (isPlayer) {
       f.fistW = { x: px + hx * f.face * s, y: py + (pose.bob || 0) + hy * s };
     }
@@ -1219,6 +1266,73 @@
     dg.addColorStop(0.5, 'rgba(96,104,150,0.10)');
     dg.addColorStop(1, 'rgba(90,96,130,0)');
     ctx.fillStyle = dg; ctx.fillRect(0, 60, W, 400);
+  }
+
+
+  // r149 hara dressing: shops that glow, laundry, posters, foreground props at the frame edges.
+  // Baked with the backdrop (zero per-frame cost); edges/top only, never over the fighting lane.
+  function paintHaraPlus(ctx) {
+    // warm shop glow spilling from both sides onto the lane
+    for (const L of [[36, 356, 120, '255,190,110'], [324, 350, 120, '255,170,100'], [180, 300, 90, '140,240,200']]) {
+      const g = ctx.createRadialGradient(L[0], L[1], 4, L[0], L[1], L[2]);
+      g.addColorStop(0, 'rgba(' + L[3] + ',0.30)'); g.addColorStop(1, 'rgba(' + L[3] + ',0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(L[0], L[1], L[2], L[2] * 0.72, 0, 0, TAU); ctx.fill();
+    }
+    // second, lower string of festoon lights across the alley mouth
+    ctx.strokeStyle = 'rgba(16,10,14,0.9)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(-6, 214); ctx.quadraticCurveTo(180, 252, 366, 210); ctx.stroke();
+    const cols = ['#ffd98a', '#ff9d7a', '#9fe8c8', '#ffd98a', '#a8c8ff'];
+    for (let i = 0; i < 13; i++) {
+      const p = i / 12, x = -6 + 372 * p, y = 214 + Math.sin(p * Math.PI) * 34 - p * 4;
+      const gl = ctx.createRadialGradient(x, y + 7, 0, x, y + 7, 12);
+      gl.addColorStop(0, 'rgba(255,220,160,0.75)'); gl.addColorStop(1, 'rgba(255,210,140,0)');
+      ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(x, y + 7, 12, 0, TAU); ctx.fill();
+      ctx.fillStyle = cols[i % cols.length]; ctx.beginPath(); ctx.arc(x, y + 7, 2.7, 0, TAU); ctx.fill();
+    }
+    // laundry line upper-left, AC unit + poster upper-right
+    ctx.strokeStyle = 'rgba(20,14,18,0.85)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(4, 128); ctx.quadraticCurveTo(64, 140, 124, 126); ctx.stroke();
+    const cloth = [['#e8e2d2', 14, 20], ['#7ab8d8', 40, 16], ['#e8a8b8', 64, 22], ['#f2d98a', 92, 15]];
+    for (const c of cloth) { ctx.fillStyle = c[0]; ctx.globalAlpha = 0.92;
+      ctx.beginPath(); ctx.moveTo(c[1], 130); ctx.lineTo(c[1] + c[2], 129); ctx.lineTo(c[1] + c[2] - 2, 152); ctx.lineTo(c[1] + 2, 153); ctx.closePath(); ctx.fill(); }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#8a8f96'; rr(ctx, 292, 150, 34, 24, 3); ctx.fill();
+    ctx.strokeStyle = '#3a3e44'; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.beginPath(); ctx.arc(309, 162, 8, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(301, 162); ctx.lineTo(317, 162); ctx.moveTo(309, 154); ctx.lineTo(309, 170); ctx.stroke();
+    ctx.save(); ctx.translate(250, 196); ctx.rotate(-0.05);
+    ctx.fillStyle = '#e8dcc0'; rr(ctx, -13, -17, 26, 34, 2); ctx.fill();
+    ctx.fillStyle = '#b8342f'; ctx.fillRect(-13, -17, 26, 9);
+    ctx.fillStyle = '#3a2a1a'; ctx.font = '900 8px Cairo, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('ماتش', 0, -10); ctx.font = '700 7px Cairo, sans-serif'; ctx.fillText('الجمعة', 0, 4);
+    ctx.fillStyle = '#8a6a4a'; ctx.fillRect(-9, 9, 18, 2); ctx.fillRect(-9, 13, 14, 2); ctx.restore();
+    // hanging alley sign
+    ctx.strokeStyle = '#1a1017'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(126, 238); ctx.lineTo(126, 252); ctx.stroke();
+    ctx.fillStyle = '#5a2a1a'; rr(ctx, 96, 252, 60, 20, 4); ctx.fill();
+    ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.fillStyle = '#ffe6ae'; ctx.font = '900 10px Cairo, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('حارة الفول', 126, 263);
+    // kerb paint stripes + a puddle catching the lamps
+    for (let i = 0; i < 9; i++) { ctx.fillStyle = i % 2 ? 'rgba(232,226,210,0.5)' : 'rgba(24,16,18,0.55)';
+      ctx.beginPath(); ctx.moveTo(i * 42, 404); ctx.lineTo(i * 42 + 22, 404); ctx.lineTo(i * 42 + 18, 411); ctx.lineTo(i * 42 - 4, 411); ctx.closePath(); ctx.fill(); }
+    const pd = ctx.createRadialGradient(252, 566, 2, 252, 566, 46);
+    pd.addColorStop(0, 'rgba(255,214,150,0.34)'); pd.addColorStop(0.6, 'rgba(150,170,220,0.16)'); pd.addColorStop(1, 'rgba(150,170,220,0)');
+    ctx.fillStyle = pd; ctx.beginPath(); ctx.ellipse(252, 566, 46, 13, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,236,200,0.4)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.ellipse(252, 566, 34, 9, 0, 0.3, 2.6); ctx.stroke();
+    // foreground props hugging the edges: barrel left, tea stools right
+    ctx.fillStyle = '#2e5a6a'; rr(ctx, -8, 548, 30, 52, 6); ctx.fill();
+    ctx.strokeStyle = '#16303a'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,236,200,0.20)'; ctx.fillRect(-8, 560, 30, 4); ctx.fillRect(-8, 584, 30, 4);
+    ctx.fillStyle = '#7a4a2a'; rr(ctx, 330, 572, 34, 8, 3); ctx.fill();
+    ctx.fillStyle = '#5a3418'; ctx.fillRect(334, 580, 5, 22); ctx.fillRect(354, 580, 5, 22);
+    ctx.fillStyle = '#c9a227'; ctx.beginPath(); ctx.ellipse(347, 570, 9, 3, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#e8e2d2'; rr(ctx, 342, 562, 5, 7, 1.5); ctx.fill(); rr(ctx, 350, 562, 5, 7, 1.5); ctx.fill();
+    // centre-lane warm pool so fighters stand in light, not in a brown slab
+    const pool = ctx.createRadialGradient(180, 520, 8, 180, 520, 190);
+    pool.addColorStop(0, 'rgba(255,205,140,0.20)'); pool.addColorStop(1, 'rgba(255,205,140,0)');
+    ctx.fillStyle = pool; ctx.beginPath(); ctx.ellipse(180, 520, 190, 96, 0, 0, TAU); ctx.fill();
   }
 
   function paintMarket(ctx) {
@@ -1895,6 +2009,7 @@
     b.scale(2, 2);
     paintBackdrop(b);
     paintSurfaces(b);
+    paintHaraPlus(b);
     b.restore();
     // the night market is the same street with the market painted over it, baked once
     const nb = this.bdNight.getContext('2d');
@@ -1905,6 +2020,7 @@
     paintBackdrop(nb);
     paintMarket(nb);
     paintSurfaces(nb);
+    paintHaraPlus(nb);
     nb.restore();
     this.backdropPaints = (this.backdropPaints || 0) + 1;
     if (FM.tag) FM.tag('backdrop-painted', { n: this.backdropPaints });
