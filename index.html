@@ -2323,72 +2323,84 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   function drawFallen(ctx, f, pal, C, rise) {
     const face = f.face || 1;
     rise = clamp(rise || 0, 0, 1);
-    const HEAD_R = 8.5, TORSO_TOP = -44, HIPS = -22, FEET = 0;
+    // Full standing proportions, laid flat: the old 58-unit, 18-wide silhouette read on the
+    // owner's phone as a dark plank with a head and a shoe at its ends ("ناس خفيه").
+    const HEAD_R = 10.5, TORSO_TOP = -64, HIPS = -34, FEET = 0, HW = 13;
     ctx.save();
+    ctx.globalAlpha = 1;
     ctx.scale(face, 1);
-    // getting up is a pose, not a rotation of the standing body: the shape stays the same silhouette
-    // and tips up on one arm, the legs shortening under it as the weight comes off the ground
-    ctx.translate(0, -rise * 3);
-    ctx.rotate(-rise * 0.95);
-    ctx.scale(1 - rise * 0.30, 1);
+    // getting up: tip up on one arm without shrinking or over-rotating the body under the road
+    ctx.translate(0, -rise * 4);
+    ctx.rotate(-rise * 0.55);
     // one silhouette: the outline goes round the union, so no seam can open between the parts
     const path = () => {
       ctx.beginPath();
-      ctx.moveTo(-7, FEET);
-      ctx.lineTo(-8.5, HIPS + 4);
-      ctx.lineTo(-9, TORSO_TOP + 2);
-      ctx.arc(0, TORSO_TOP - 4, HEAD_R, Math.PI * 0.86, Math.PI * 0.14, true);
-      ctx.lineTo(9, TORSO_TOP + 2);
-      ctx.lineTo(8.5, HIPS + 4);
-      ctx.lineTo(7, FEET);
+      ctx.moveTo(-10, FEET);
+      ctx.lineTo(-12, HIPS + 5);
+      ctx.lineTo(-HW, TORSO_TOP + 3);
+      ctx.arc(0, TORSO_TOP - 5, HEAD_R, Math.PI * 0.88, Math.PI * 0.12, true);
+      ctx.lineTo(HW, TORSO_TOP + 3);
+      ctx.lineTo(12, HIPS + 5);
+      ctx.lineTo(10, FEET);
       ctx.closePath();
     };
     path();
-    ctx.fillStyle = pal.pants; ctx.fill();             // legs in full colour: pants2 vanished into the road (r149)
-    // the torso, filled inside the same outline
+    ctx.fillStyle = C(pal.pants); ctx.fill();
     ctx.save();
     path(); ctx.clip();
-    ctx.fillStyle = pal.shirt;
-    ctx.fillRect(-10, TORSO_TOP, 20, HIPS - TORSO_TOP);
-    ctx.fillStyle = pal.shirt2;
-    ctx.fillRect(-10, TORSO_TOP + 6, 20, 3);
-    ctx.fillStyle = 'rgba(255,236,200,0.28)';          // lamp rim along the body's top edge
-    ctx.fillRect(-10, TORSO_TOP, 3, FEET - TORSO_TOP);
-    ctx.fillStyle = pal.accent;                        // belt stripe: hips read at a glance
-    ctx.fillRect(-10, HIPS - 2, 20, 3);
-    // shoes at the near end
-    ctx.fillStyle = pal.shoe;
-    ctx.fillRect(-9, FEET - 5, 18, 5.5);
-    // a resting arm, on the side away from the camera
-    ctx.fillStyle = pal.skin2;
-    ctx.beginPath(); ctx.ellipse(6, TORSO_TOP + 10, 4, 8, 0.12, 0, TAU); ctx.fill();
+    // two legs, split down the middle so they read as legs, not one dark bar
+    ctx.fillStyle = C(pal.pants2);
+    ctx.fillRect(-HW, HIPS, HW - 1, FEET - HIPS);
+    ctx.fillStyle = 'rgba(255,236,200,0.20)';
+    ctx.fillRect(-2, HIPS, 2.4, FEET - HIPS);
+    // torso in the shirt colour, full width
+    ctx.fillStyle = C(pal.shirt);
+    ctx.fillRect(-HW - 1, TORSO_TOP, (HW + 1) * 2, HIPS - TORSO_TOP);
+    ctx.fillStyle = C(pal.shirt2);
+    ctx.fillRect(-HW - 1, TORSO_TOP, 7, HIPS - TORSO_TOP);
+    ctx.fillStyle = 'rgba(255,236,200,0.30)';
+    ctx.fillRect(-HW, TORSO_TOP, 3, FEET - TORSO_TOP);
+    ctx.fillStyle = pal.accent;
+    ctx.fillRect(-HW - 1, HIPS - 3, (HW + 1) * 2, 4);
+    // both arms resting along the torso, skin against shirt so they cannot vanish
+    ctx.fillStyle = C(pal.skin);
+    ctx.beginPath(); ctx.ellipse(-9, TORSO_TOP + 15, 4.2, 11, 0.10, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(9, TORSO_TOP + 15, 4.2, 11, -0.10, 0, TAU); ctx.fill();
+    ctx.strokeStyle = pal.dark; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.ellipse(-9, TORSO_TOP + 15, 4.2, 11, 0.10, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(9, TORSO_TOP + 15, 4.2, 11, -0.10, 0, TAU); ctx.stroke();
+    // two shoes at the feet end, attached to the legs
+    ctx.fillStyle = C(pal.shoe);
+    ctx.fillRect(-11, FEET - 6, 10, 6.5);
+    ctx.fillRect(1, FEET - 6, 10, 6.5);
+    ctx.strokeStyle = pal.dark; ctx.lineWidth = 1.6;
+    ctx.strokeRect(-11, FEET - 6, 10, 6.5);
+    ctx.strokeRect(1, FEET - 6, 10, 6.5);
     ctx.restore();
-    // the head: skin over the top of the union, smaller than the standing head
-    ctx.beginPath(); ctx.arc(0, TORSO_TOP - 4, HEAD_R, 0, TAU);
-    ctx.fillStyle = pal.skin; ctx.fill();
-    // hair on the far side of it
+    // the head, joined to the torso by a neck, same size family as standing
+    ctx.fillStyle = C(pal.skin2);
+    ctx.fillRect(-4, TORSO_TOP - 6, 8, 9);
+    ctx.beginPath(); ctx.arc(0, TORSO_TOP - 5, HEAD_R, 0, TAU);
+    ctx.fillStyle = C(pal.skin); ctx.fill();
     ctx.beginPath();
-    ctx.arc(0, TORSO_TOP - 4, HEAD_R, Math.PI * 0.95, Math.PI * 1.75);
-    ctx.lineTo(0, TORSO_TOP - 4);
+    ctx.arc(0, TORSO_TOP - 5, HEAD_R, Math.PI * 0.95, Math.PI * 1.75);
+    ctx.lineTo(0, TORSO_TOP - 5);
     ctx.closePath();
     ctx.fillStyle = pal.hair; ctx.fill();
     if (rise > 0.15) {
-      // the arm he is pushing up on, from the shoulder down to the street
-      ctx.strokeStyle = pal.skin2; ctx.lineWidth = 5.5; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(4, TORSO_TOP + 6); ctx.lineTo(9, FEET - 1); ctx.stroke();
-      ctx.strokeStyle = pal.dark; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(4, TORSO_TOP + 6); ctx.lineTo(9, FEET - 1); ctx.stroke();
+      ctx.strokeStyle = pal.dark; ctx.lineWidth = 7.5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(6, TORSO_TOP + 8); ctx.lineTo(13, FEET - 2); ctx.stroke();
+      ctx.strokeStyle = C(pal.skin); ctx.lineWidth = 5.5;
+      ctx.beginPath(); ctx.moveTo(6, TORSO_TOP + 8); ctx.lineTo(13, FEET - 2); ctx.stroke();
     }
-    // one outline around the whole body
     path();
-    ctx.strokeStyle = pal.dark; ctx.lineWidth = 2.6; ctx.lineJoin = 'round'; ctx.stroke();
-    ctx.beginPath(); ctx.arc(0, TORSO_TOP - 4, HEAD_R, 0, TAU);
+    ctx.strokeStyle = pal.dark; ctx.lineWidth = 2.8; ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, TORSO_TOP - 5, HEAD_R, 0, TAU);
     ctx.stroke();
-    // an eye, because a face is what tells you which end is the head
     ctx.fillStyle = '#f4efe2';
-    ctx.beginPath(); ctx.arc(4.2, TORSO_TOP - 5, 2.2, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(4.6, TORSO_TOP - 6, 2.4, 0, TAU); ctx.fill();
     ctx.fillStyle = '#1a1113';
-    ctx.beginPath(); ctx.arc(4.9, TORSO_TOP - 5, 1.1, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(5.3, TORSO_TOP - 6, 1.2, 0, TAU); ctx.fill();
     ctx.restore();
   }
   FM.drawFallen = drawFallen;
@@ -2481,6 +2493,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   function lampSideOf(f) { return (f.x < LAMP_X ? 1 : -1) * (f.face || 1); }
 
   function drawHuman(ctx, f, t, opts) {
+    ctx.globalAlpha = 1;   // a fighter is never a ghost: no inherited transparency
     opts = opts || {};
     const type = f.type || 'player';
     const pal = withVariant(PAL[type] || PAL.thug, type, f.variant);
@@ -4168,7 +4181,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
       else {
         if (FM.tag) FM.tag('fighter', { type: f.type || 'player', z: f.z });
         drawHuman(ctx, f, t);
-        if (f.def && f.def.shield) drawTray(ctx, f, t);
+        if (f.def && f.def.shield && f.state !== 'down' && f.state !== 'dying') drawTray(ctx, f, t);
         if (f.kind === 'player' && f.weaponT > 0) drawShouma(ctx, f, t);
       }
 
@@ -5181,7 +5194,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;image-rendering:au
   }
 
   'use strict';
-  const BUILD = 'r149-hara · 02:53';
+  const BUILD = 'r150-visible · 04:17';
   const FM = window.FM;
   const canvas = document.getElementById('game');
   const R = new FM.Renderer(canvas);
