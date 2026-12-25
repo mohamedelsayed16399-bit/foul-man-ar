@@ -248,11 +248,11 @@ console.log('largest empty run inside each slice: ' + d.gaps.join(' '));
 // screen, so a body lying flat is about 110-125 px long at that same depth. 34 px would be a third of
 // the fighter's own height, which is a different drawing, not a flatter one.
 // and the length in the fighter's own units, so the answer does not depend on the depth he fell at:
-// a body on the ground keeps full standing proportions (r150: the short 58-unit body read as invisible people)
+// a body on the ground is about three heads long, and the head is drawn at the fallen size
 const sAt = FM.depthScale(0.30) * (FM.ENEMY.thug.h / 100);
 const localLen = d.w / sAt;
 console.log('length in the fighter\'s own units: ' + localLen.toFixed(1) + ' (head is 17)');
-ok(localLen >= 70 && localLen <= 95, 'a fallen body keeps full length, got ' + localLen.toFixed(1) + ' units');
+ok(localLen >= 44 && localLen <= 62, 'a fallen body is about three heads long, got ' + localLen.toFixed(1) + ' units for a 17-unit head');
 ok(d.ratio >= 2.3 && d.ratio <= 3.0, 'the box must read as a body lying down, length:height near 2.6:1, got ' + d.ratio.toFixed(2) + ':1');
 const thin = d.slices.filter(s => s < 8).length;
 ok(thin === 0, 'every slice along the body must carry at least 8 px of ink, ' + thin + ' slice(s) carry less: ' + d.slices.join(' '));

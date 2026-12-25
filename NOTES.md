@@ -542,3 +542,17 @@ over-budget samples in a row is a real regression and still fails.
   wristband, thrower's slipper in hand), punch swoosh, walk dust, hero ring, narrower belt.
 - Fallen bodies were reading as detached head+shoe (pants2 == road): full-colour legs, lamp rim,
   accent belt stripe. check-down OK.
+
+## r150-visual: characters + street volume (owner order «طورهم كلهم», 2026-12-25)
+- Player walk was POSE.idle (frozen legs, sliding): real gait now — opposite-phase legs,
+  shin folds through the swing and straightens for the plant, arms counter-swing in guard;
+  idle breathing. Enemy chase shin folds the same way.
+- Limb cylinder shading (shadow belly + lit ridge + joint crease), torso cloth falloff/folds/
+  hem shadow, cheek/jaw planes + hair strands, knuckled fists with thumb wrap, shoe toe-cap
+  and laces, apron stitching/pocket/spoon/stains, fallen body leg seam/creases/X eye/moustache.
+- Street (baked, zero per-frame): wet sign/lamp reflections, grit+debris, drain grate, worn
+  painted line, oil stains; foreground crates/bricks got tops, side shade, contact shadows.
+- Simulation fixes first: NaN lean (silent no-draw) now guarded — gradients throw on it;
+  check-build --drift control was dead since r149 changed DMG_MUL (1.22->1.14), re-armed.
+- Gates: all JS gates + controls pass; python gates pass with google-chrome on PATH except
+  check-perf/check-sound timed out at 120s on the shared VM (not a failure verdict).

@@ -52,7 +52,7 @@ def main():
             p = os.path.join(sd, 'game.js')
             with open(p, encoding='utf-8') as f:
                 s = f.read()
-            s2 = s.replace('DMG_MUL = 1.22', 'DMG_MUL = 1.23', 1)
+            s2 = s.replace('DMG_MUL = 1.14', 'DMG_MUL = 1.15', 1)
             if s2 == s:
                 print('CONTROL BROKEN: the drift it introduces is not in src/game.js any more')
                 return 1
